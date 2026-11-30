@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>First-Time Setup - BudgetBuddy</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- This file connects the page to our JavaScript classes. -->
+    <script type="module" src="main.js"></script>
+</head>
+<body data-page="setup">
+    <header>
+        <h1>BudgetBuddy</h1>
+        <nav><a href="setup.html">First-Time Setup</a></nav>
+    </header>
+    <!-- The page layout is written here. JavaScript fills in the saved data. -->
+    <main>
+        <h2>First-Time Setup</h2>
+        <p id="notice" class="notice" role="status" hidden></p>
+        
+<section id="incomeSetup">
+    <h3>Step 1 of 2: Add regular income</h3>
+    <p>Enter take-home income per payment. Add as many sources as you need, or continue without any.</p>
+    <ul id="setupIncomeList"></ul>
+    <form id="setupIncomeForm">
+        <input type="hidden" name="type" value="income">
+        <label>Income name <input name="name" required placeholder="e.g. Part-time job"></label>
+        <label>Amount per payment ($) <input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>First date <input name="date" id="setupIncomeDate" type="date" required></label>
+        <label>Frequency
+            <select name="frequency">
+                <option value="monthly">Monthly</option>
+                <option value="biweekly">Every 2 weeks</option>
+                <option value="days">Selected days each month</option>
+            </select>
+        </label>
+        <label>Days of month (only for selected days) <input name="days" placeholder="1,15"></label>
+        <button type="submit">Add income source</button>
+    </form>
+    <hr>
+    <button id="finishIncome" type="button">Continue to budgets</button>
+</section>
+<section id="expenseSetup" hidden>
+    <h3>Step 2 of 2: Budget targets and regular expenses</h3>
+    <p>Starter budgets use 50% Needs, 30% Wants, 20% Savings. Change them on the Budgets page afterward.</p>
+    <ul id="setupBudgetList"></ul>
+    <h3>Add regular bills (optional)</h3>
+    <ul id="setupExpenseList"></ul>
+    <form id="setupExpenseForm">
+        <input type="hidden" name="type" value="expense">
+        <label>Bill name <input name="name" required placeholder="e.g. Rent"></label>
+        <label>Amount per payment ($) <input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>First due date <input name="date" id="setupExpenseDate" type="date" required></label>
+        <label>Category <select name="categoryId" id="setupExpenseCategory" required></select></label>
+        <label>Frequency
+            <select name="frequency">
+                <option value="monthly">Monthly</option>
+                <option value="biweekly">Every 2 weeks</option>
+                <option value="days">Selected days each month</option>
+            </select>
+        </label>
+        <label>Days of month (only for selected days) <input name="days" placeholder="1,15"></label>
+        <button type="submit">Add regular bill</button>
+    </form>
+    <hr>
+    <button id="finishSetup" type="button">Finish setup and open BudgetBuddy</button>
+</section>
+    </main>
+</body>
+</html>

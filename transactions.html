@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transactions - BudgetBuddy</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- This file connects the page to our JavaScript classes. -->
+    <script type="module" src="main.js"></script>
+</head>
+<body data-page="transactions">
+    <header>
+        <h1>BudgetBuddy</h1>
+        <nav><a href="index.html">Overview</a>
+<a href="transactions.html" aria-current="page">Transactions</a>
+<a href="recurring.html">Recurring Items</a>
+<a href="budgets.html">Budgets</a>
+<a href="affordability.html">Affordability</a>
+<a href="challenges.html">Challenges</a></nav>
+    </header>
+    <!-- The page layout is written here. JavaScript fills in the saved data. -->
+    <main>
+        <h2>Transactions</h2>
+        <p id="notice" class="notice" role="status" hidden></p>
+        
+<section>
+    <h3>Record a transaction</h3>
+    <form id="transactionForm">
+        <label>Type
+            <select name="type" id="transactionType">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+            </select>
+        </label>
+        <label>Name <input name="name" required maxlength="80" placeholder="e.g. Groceries"></label>
+        <label>Amount in dollars <input name="amount" type="number" min="0.01" max="1000000000" step="0.01" required></label>
+        <label>Date <input name="date" type="date" id="transactionDate" required></label>
+        <label id="transactionCategoryGroup">Budget category
+            <select name="categoryId" id="transactionCategory"></select>
+        </label>
+        <label><input type="checkbox" name="repeating" id="transactionRepeating"> This transaction repeats</label>
+        <fieldset id="transactionRepeatFields" hidden>
+            <legend>Repeat schedule</legend>
+            <label>Frequency
+                <select name="frequency" id="transactionFrequency">
+                    <option value="monthly">Monthly</option>
+                    <option value="biweekly">Every 2 weeks</option>
+                    <option value="days">Selected days each month</option>
+                </select>
+            </label>
+            <label id="transactionDaysGroup" hidden>Days of month (example: 1,15)
+                <input name="days" placeholder="1,15">
+            </label>
+        </fieldset>
+        <button type="submit">Add transaction</button>
+    </form>
+</section>
+<section>
+    <h3>Saved transactions</h3>
+    <p id="noTransactions">No transactions recorded yet.</p>
+    <div class="table-wrap">
+        <table id="transactionsTable" hidden>
+            <thead><tr><th>Date</th><th>Type</th><th>Name</th><th>Amount</th><th>Category</th><th>Recurring?</th><th>Action</th></tr></thead>
+            <tbody id="transactionRows"></tbody>
+        </table>
+    </div>
+</section>
+    </main>
+</body>
+</html>

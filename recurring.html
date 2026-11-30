@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recurring Items - BudgetBuddy</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- This file connects the page to our JavaScript classes. -->
+    <script type="module" src="main.js"></script>
+</head>
+<body data-page="recurring">
+    <header>
+        <h1>BudgetBuddy</h1>
+        <nav><a href="index.html">Overview</a>
+<a href="transactions.html">Transactions</a>
+<a href="recurring.html" aria-current="page">Recurring Items</a>
+<a href="budgets.html">Budgets</a>
+<a href="affordability.html">Affordability</a>
+<a href="challenges.html">Challenges</a></nav>
+    </header>
+    <!-- The page layout is written here. JavaScript fills in the saved data. -->
+    <main>
+        <h2>Recurring Items</h2>
+        <p id="notice" class="notice" role="status" hidden></p>
+        
+<section>
+    <h3>Add a regular income or bill</h3>
+    <p class="muted">Recurring items are recorded automatically when their dates arrive. No calendar display is needed.</p>
+    <form id="recurringForm">
+        <label>Type
+            <select name="type" id="recurringType">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+            </select>
+        </label>
+        <label>Name <input name="name" maxlength="80" required></label>
+        <label>Amount per payment ($) <input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>First date <input name="date" id="recurringDate" type="date" required></label>
+        <label id="recurringCategoryGroup">Budget category
+            <select name="categoryId" id="recurringCategory"></select>
+        </label>
+        <label>Frequency
+            <select name="frequency" id="recurringFrequency">
+                <option value="monthly">Monthly</option>
+                <option value="biweekly">Every 2 weeks</option>
+                <option value="days">Selected days each month</option>
+            </select>
+        </label>
+        <label id="recurringDaysGroup" hidden>Days of month (example: 1,15)
+            <input name="days" placeholder="1,15">
+        </label>
+        <button type="submit">Add recurring item</button>
+    </form>
+</section>
+<section>
+    <h3>My recurring items</h3>
+    <p id="noRecurring">No recurring items yet.</p>
+    <div class="table-wrap">
+        <table id="recurringTable" hidden>
+            <thead><tr><th>Name</th><th>Type</th><th>Amount</th><th>Frequency</th><th>Next date</th><th>Update future payments</th></tr></thead>
+            <tbody id="recurringRows"></tbody>
+        </table>
+    </div>
+</section>
+    </main>
+</body>
+</html>

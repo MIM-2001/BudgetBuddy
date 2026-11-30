@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Can I Afford This? - BudgetBuddy</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- This file connects the page to our JavaScript classes. -->
+    <script type="module" src="main.js"></script>
+</head>
+<body data-page="affordability">
+    <header>
+        <h1>BudgetBuddy</h1>
+        <nav><a href="index.html">Overview</a>
+<a href="transactions.html">Transactions</a>
+<a href="recurring.html">Recurring Items</a>
+<a href="budgets.html">Budgets</a>
+<a href="affordability.html" aria-current="page">Affordability</a>
+<a href="challenges.html">Challenges</a></nav>
+    </header>
+    <!-- The page layout is written here. JavaScript fills in the saved data. -->
+    <main>
+        <h2>Can I Afford This?</h2>
+        <p id="notice" class="notice" role="status" hidden></p>
+        
+<section>
+    <h3>Check a planned purchase</h3>
+    <form id="affordabilityForm">
+        <label>Purchase price ($) <input name="price" type="number" min="0.01" step="0.01" required></label>
+        <label>Budget category (optional)
+            <select name="categoryId" id="affordabilityCategory"></select>
+        </label>
+        <button type="submit">Check affordability</button>
+    </form>
+</section>
+<section id="affordabilityResult" hidden>
+    <h3>Result</h3>
+    <p id="affordabilityAnswer"></p>
+    <p id="affordabilityReason"></p>
+    <p id="affordabilityNumbers"></p>
+    <p id="affordabilityShortfall"></p>
+    <h3>Record the purchase (optional)</h3>
+    <form id="recordPurchaseForm">
+        <label>Expense name <input name="name" maxlength="80" required placeholder="e.g. Backpack"></label>
+        <label>Category <select name="categoryId" id="purchaseCategory" required></select></label>
+        <button type="submit">Record this expense</button>
+    </form>
+</section>
+    </main>
+</body>
+</html>

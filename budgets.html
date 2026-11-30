@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monthly Budgets - BudgetBuddy</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- This file connects the page to our JavaScript classes. -->
+    <script type="module" src="main.js"></script>
+</head>
+<body data-page="budgets">
+    <header>
+        <h1>BudgetBuddy</h1>
+        <nav><a href="index.html">Overview</a>
+<a href="transactions.html">Transactions</a>
+<a href="recurring.html">Recurring Items</a>
+<a href="budgets.html" aria-current="page">Budgets</a>
+<a href="affordability.html">Affordability</a>
+<a href="challenges.html">Challenges</a></nav>
+    </header>
+    <!-- The page layout is written here. JavaScript fills in the saved data. -->
+    <main>
+        <h2>Monthly Budgets</h2>
+        <p id="notice" class="notice" role="status" hidden></p>
+        
+<section>
+    <h3>Add a budget category</h3>
+    <form id="budgetForm">
+        <label>Category name <input name="name" maxlength="80" required placeholder="e.g. Groceries"></label>
+        <label>Monthly limit ($) <input name="amount" type="number" min="0" step="0.01" required></label>
+        <label><input type="checkbox" name="flexible"> Allow challenge recommendations for this category</label>
+        <button type="submit">Add category</button>
+    </form>
+</section>
+<section>
+    <h3>Current categories</h3>
+    <p class="muted">Changing a monthly limit does not delete previous transactions.</p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Name</th><th>Budget</th><th>Spent</th><th>Challenges?</th><th>Edit</th></tr></thead>
+            <tbody id="budgetRows"></tbody>
+        </table>
+    </div>
+</section>
+    </main>
+</body>
+</html>
