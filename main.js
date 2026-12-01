@@ -40,14 +40,15 @@ export function buildBudgetBuddy(storage = new LocalStorage()) {
     // Step 2: Services, each given only the DAOs/Services it needs.
     const transaction = new TransactionService(transactionDAO, budgetDAO);
     const recurring = new RecurringService(recurringDAO, transaction, budgetDAO);
-    const budget = new BudgetService(budgetDAO, transaction, recurring);
+    const budget = new BudgetService(budgetDAO, transaction, recurring, profileDAO);
     const spending = new SpendingService(budgetDAO, transaction, recurring);
     const affordability = new AffordabilityService(spending, recurring);
     const challenge = new ChallengeService(challengeDAO, budgetDAO, transaction);
     const setup = new SetupService(profileDAO, budgetDAO, budget);
 
     // Step 3: The Facade coordinates Services, NOT DAOs.
-    const serviceHub = new ServiceHub({
+    const serviceHub = new ServiceHub
+    ({
         transaction, budget, recurring, spending, affordability, challenge, setup
     });
     return { storageManager, cacheManager, serviceHub };
@@ -92,17 +93,20 @@ async function startBudgetBuddy() {
     const page = document.body.dataset.page;
     const setupState = await serviceHub.setupState();
 
-    if (!setupState.complete && page !== 'setup') {
+    if (!setupState.complete && page !== 'setup')
+    {
         window.location.replace('setup.html');
         return;
     }
-    if (setupState.complete && page === 'setup') {
+    if (setupState.complete && page === 'setup') 
+    {
         window.location.replace('index.html');
         return;
     }
 
     // Record recurring payments due since the user's previous visit.
-    if (setupState.complete) {
+    if (setupState.complete) 
+    {
         await serviceHub.refresh(date);
     }
 
@@ -114,7 +118,13 @@ async function startBudgetBuddy() {
 
     // Connect button/form events, then display the page's saved data.
     if (controller.view.bind) {
-        controller.view.bind(controller, runAction);
+        const runPageAction = (action) => runAction(async () => {
+            if (page !== 'setup') {
+                await serviceHub.refresh(today());
+            }
+            await action();
+        });
+        controller.view.bind(controller, runPageAction);
     }
     await controller.show(date);
 }

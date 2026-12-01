@@ -24,23 +24,25 @@
         <p id="notice" class="notice" role="status" hidden></p>
         
 <section>
-    <h3>Add a budget category</h3>
-    <form id="budgetForm">
-        <label>Category name <input name="name" maxlength="80" required placeholder="e.g. Groceries"></label>
-        <label>Monthly limit ($) <input name="amount" type="number" min="0" step="0.01" required></label>
-        <label><input type="checkbox" name="flexible"> Allow challenge recommendations for this category</label>
-        <button type="submit">Add category</button>
+    <h3>Edit your budget plan</h3>
+    <p id="budgetIncome"></p>
+    <p>Edit dollars or percentages, then save the plan. The last field edited sets that category's limit.</p>
+    <p>Other categories stay unchanged. The total cannot exceed 100% or your recurring income.</p>
+    <p class="muted">Percentages are rounded for display. New recurring income automatically recalculates limits using the saved percentages.</p>
+    <form id="budgetPlanForm">
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Name</th><th>Spent</th><th>Monthly limit ($)</th><th>Percentage (%)</th><th>Challenges?</th></tr></thead>
+                <tbody id="budgetRows"></tbody>
+            </table>
+        </div>
+        <h3>Add a category (optional)</h3>
+        <label>Category name <input name="name" maxlength="80" placeholder="e.g. Groceries"></label>
+        <label>Monthly limit ($) <input id="newBudgetAmount" type="number" min="0" step="0.01"></label>
+        <label>Percentage (%) <input id="newBudgetPercentage" type="number" min="0" max="100" step="0.01"></label>
+        <label><input id="newBudgetFlexible" type="checkbox"> Allow challenge recommendations for this category</label>
+        <button type="submit">Save budget plan</button>
     </form>
-</section>
-<section>
-    <h3>Current categories</h3>
-    <p class="muted">Changing a monthly limit does not delete previous transactions.</p>
-    <div class="table-wrap">
-        <table>
-            <thead><tr><th>Name</th><th>Budget</th><th>Spent</th><th>Challenges?</th><th>Edit</th></tr></thead>
-            <tbody id="budgetRows"></tbody>
-        </table>
-    </div>
 </section>
     </main>
 </body>

@@ -81,7 +81,7 @@ export class ChallengeService {
         const dto = await this.budgetDAO.getBudget(idea.categoryId);
 
         if (accept) {
-            const budget = new BudgetModel(dto.name, dto.amount, dto.flexible, dto.createdAt, dto.id);
+            const budget = new BudgetModel(dto.name, dto.amount, dto.flexible, dto.createdAt, dto.id, dto.percentage);
             budget.setBudget(idea.recommended);
             await this.budgetDAO.editBudget(budget);
         }

@@ -45,22 +45,23 @@ export class TransactionController {
 
 // Handles adding and editing budget categories.
 export class BudgetController {
-    // Keep the budget View and ServiceHub.
     constructor(view, serviceHub) {
         this.view = view;
         this.serviceHub = serviceHub;
     }
 
-    // Get the budgets for the selected date.
     async show(date) {
-        const budgets = await this.serviceHub.getBudgets(date);
-        this.view.render(budgets);
+        const plan = await this.serviceHub.getBudgetPlan(date);
+        this.view.render(plan);
     }
 
-    // Read the budget form and save the new or changed budget.
+    async handlePreview(item, date) {
+        return await this.serviceHub.previewBudget(item, date);
+    }
+
     async handleSave(form, date) {
-        const item = this.view.readInput(form);
-        await this.serviceHub.saveBudget(item, date);
+        const items = this.view.readInput(form);
+        await this.serviceHub.saveBudgetPlan(items, date);
     }
 }
 

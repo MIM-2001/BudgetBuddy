@@ -128,18 +128,23 @@ export class RecurringService {
         await this.recurringDAO.editRecurringTransaction(rule);
     }
 
-    // Estimate this month's income using repeating and one-time income.
-    async monthlyIncome(date) {
+    // Budgets use only repeating income whose start date has arrived.
+    async monthlyRecurringIncome(date) {
+        parseDate(date);
         let total = 0;
-        const currentMonth = date.slice(0, 7);
-        const rules = await this.getRules();
-
-        // Estimate regular income based on each recurring income rule.
-        for (const rule of rules) {
-            if (rule.active && rule.type === 'income' && rule.startDate <= monthEnd(date)) {
-                total = total + rule.monthlyValue();
+        for (const rule of await this.getRules()) {
+            if (rule.active && rule.type === 'income' && rule.startDate <= date) {
+                total += rule.monthlyValue();
             }
         }
+        return total;
+    }
+
+    // Estimate this month's income using repeating and one-time income.
+    async monthlyIncome(date) {
+        let total = await this.monthlyRecurringIncome(date);
+        const currentMonth = date.slice(0, 7);
+        const rules = await this.getRules();
 
         // Add one-time income and recorded payments from stopped rules.
         for (const transaction of await this.transactionService.getTransactions()) {

@@ -211,54 +211,100 @@ export class TransactionView {
 
 // Handles the budget form and displays budget categories.
 export class BudgetView {
-    // Connect the budget form and edit buttons to the Controller.
     bind(controller, runAction) {
-        this.onEdit = (item) => runAction(async () => {
-            await controller.handleSave(item, today());
-            await controller.show(today());
-        });
-
-        onSubmit('budgetForm', runAction, async (form) => {
+        this.onPreview = (row) => {
+            const editNumber = row.editNumber;
+            runAction(async () => {
+                const result = await controller.handlePreview(this.readRow(row), today());
+                if (row.editNumber === editNumber) {
+                    row.amount.value = (result.amount / 100).toFixed(2);
+                    row.percentage.value = result.percentage.toFixed(2);
+                }
+            });
+        };
+        this.newRow = {
+            budget: { name: '' }, source: 'percentage', editNumber: 0,
+            amount: element('newBudgetAmount'),
+            percentage: element('newBudgetPercentage'),
+            flexible: element('newBudgetFlexible')
+        };
+        this.connectRow(this.newRow);
+        onSubmit('budgetPlanForm', runAction, async (form) => {
             await controller.handleSave(form, today());
             form.reset();
             await controller.show(today());
+            const notice = element('notice');
+            notice.textContent = 'Budget plan saved.';
+            notice.classList.remove('error');
+            notice.hidden = false;
         });
     }
 
-    // Read and check the entered budget information.
-    readInput(input) {
-        // New-budget forms and the Edit button both use this method.
-        if (input.tagName !== 'FORM') {
-            return {
-                id: input.id, name: input.name,
-                amount: readAmount(input.amount, true), flexible: input.flexible
-            };
+    // Remember which field the user edited. The Service does the conversion.
+    connectRow(row) {
+        for (const source of ['amount', 'percentage']) {
+            row[source].addEventListener('input', () => {
+                row.source = source;
+                row.editNumber++;
+            });
+            row[source].addEventListener('change', () => this.onPreview(row));
         }
-        const data = new FormData(input);
-        return {
-            id: data.get('id') || '', name: data.get('name') || '',
-            amount: readAmount(data.get('amount'), true),
-            flexible: data.get('flexible') === 'on'
-        };
     }
 
-    // Fill the budget table and its Edit buttons.
-    render(budgets) {
+    readRow(row) {
+        const item = {
+            id: row.budget.id, name: row.budget.name,
+            flexible: row.flexible.checked, source: row.source
+        };
+        if (row.source === 'amount') {
+            item.amount = readAmount(row.amount.value, true);
+        } else if (row.source === 'percentage') {
+            item.percentage = row.percentage.value;
+        }
+        return item;
+    }
+
+    readInput(form) {
+        const items = this.inputs.map(row => this.readRow(row));
+        const data = new FormData(form);
+        const name = String(data.get('name') || '').trim();
+        if (name !== '' || this.newRow.amount.value !== '' || this.newRow.percentage.value !== '') {
+            const item = this.readRow(this.newRow);
+            item.name = name;
+            items.push(item);
+        }
+        return items;
+    }
+
+    render(plan) {
+        setText('budgetIncome', 'Recurring monthly income: ' + money(plan.income));
         element('budgetRows').replaceChildren();
-        for (const budget of budgets) {
-            const row = addRow('budgetRows', [
-                budget.name, money(budget.amount), money(budget.spent),
-                budget.flexible ? 'Yes' : 'No'
-            ]);
-            const cell = addCell(row, '');
-            const amount = addInput(cell, 'number', (budget.amount / 100).toFixed(2));
-            const flexible = addInput(cell, 'checkbox', budget.flexible);
-            amount.setAttribute('aria-label', 'New limit for ' + budget.name);
+        this.inputs = [];
+        this.newRow.source = 'percentage';
+        this.newRow.editNumber++;
+        for (const budget of plan.budgets) {
+            const tableRow = addRow('budgetRows', [budget.name, money(budget.spent)]);
+            const amount = addInput(addCell(tableRow, ''), 'number', (budget.amount / 100).toFixed(2));
+            let percentage = '';
+            if (Number.isFinite(budget.percentage)) {
+                percentage = budget.percentage.toFixed(2);
+            }
+            const percentageInput = addInput(addCell(tableRow, ''), 'number', percentage);
+            const flexible = addInput(addCell(tableRow, ''), 'checkbox', budget.flexible);
+            amount.min = '0';
+            amount.required = true;
+            percentageInput.min = '0';
+            percentageInput.max = '100';
+            percentageInput.required = true;
+            amount.setAttribute('aria-label', 'Monthly limit for ' + budget.name);
+            percentageInput.setAttribute('aria-label', 'Percentage for ' + budget.name);
             flexible.setAttribute('aria-label', 'Allow challenges for ' + budget.name);
-            cell.appendChild(createButton('Save', () => this.onEdit({
-                id: budget.id, name: budget.name,
-                amount: amount.value, flexible: flexible.checked
-            })));
+            const row = {
+                budget, amount, percentage: percentageInput, flexible,
+                source: 'keep', editNumber: 0
+            };
+            this.connectRow(row);
+            this.inputs.push(row);
         }
     }
 }
