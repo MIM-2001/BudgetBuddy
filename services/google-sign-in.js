@@ -8,7 +8,7 @@ const LOGIN_KEY = 'BudgetBuddyLogin';
 //TODO: AAHAHA GET A CLIENT ID FROM GOOGLE
 const CLIENT_ID = '221976850994-r99lai97tsatoqk2qvn7mlm75md7j4j9.apps.googleusercontent.com';
 //permission to read/write and getting user info
-const SCOPES = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile';
+const SCOPES = 'https://www.googleapis.com/auth/drive.appdata';
 
 //get the active token/login info our app is using
 export function readLogin() 
