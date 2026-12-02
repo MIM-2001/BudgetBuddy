@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,42 +9,63 @@
     <!-- This file connects the page to our JavaScript classes. -->
     <script type="module" src="main.js"></script>
 </head>
+
 <body data-page="index">
     <header>
         <h1>BudgetBuddy</h1>
         <nav><a href="index.html" aria-current="page">Overview</a>
-<a href="transactions.html">Transactions</a>
-<a href="recurring.html">Recurring Items</a>
-<a href="budgets.html">Budgets</a>
-<a href="affordability.html">Affordability</a>
-<a href="challenges.html">Challenges</a></nav>
+            <a href="transactions.html">Transactions</a>
+            <a href="recurring.html">Recurring Items</a>
+            <a href="budgets.html">Budgets</a>
+            <a href="affordability.html">Affordability</a>
+            <a href="challenges.html">Challenges</a>
+            <a href="profile.html">Profile</a>
+        </nav>
+
     </header>
     <!-- The page layout is written here. JavaScript fills in the saved data. -->
     <main>
         <h2>Monthly Overview</h2>
         <p id="notice" class="notice" role="status" hidden></p>
-        
-<section>
-    <p id="overviewDate" class="muted"></p>
-    <div class="columns">
-        <div class="metric"><strong>Estimated monthly income</strong><p id="monthlyIncome">$0.00</p></div>
-        <div class="metric"><strong>Spent this month</strong><p id="monthlySpent">$0.00</p></div>
-        <div class="metric"><strong>Upcoming bills this month</strong><p id="upcomingBills">$0.00</p></div>
-        <div class="metric"><strong>10% income buffer</strong><p id="incomeBuffer">$0.00</p></div>
-        <div class="metric"><strong>Safe to spend</strong><p id="safeToSpend">$0.00</p></div>
-    </div>
-    <p id="budgetWarning" class="notice error" hidden>Category budgets exceed estimated monthly income.</p>
-    <p class="muted">These numbers are estimates, not a bank balance. Savings is a budget target.</p>
-</section>
-<section>
-    <h3>My monthly budgets</h3>
-    <div class="table-wrap">
-        <table>
-            <thead><tr><th>Category</th><th>Budget</th><th>Spent</th></tr></thead>
-            <tbody id="overviewBudgetRows"></tbody>
-        </table>
-    </div>
-</section>
+
+        <section>
+            <p id="overviewDate" class="muted"></p>
+            <div class="columns">
+                <div class="metric"><strong>Estimated monthly income</strong>
+                    <p id="monthlyIncome">$0.00</p>
+                </div>
+                <div class="metric"><strong>Spent this month</strong>
+                    <p id="monthlySpent">$0.00</p>
+                </div>
+                <div class="metric"><strong>Upcoming bills this month</strong>
+                    <p id="upcomingBills">$0.00</p>
+                </div>
+                <div class="metric"><strong>10% income buffer</strong>
+                    <p id="incomeBuffer">$0.00</p>
+                </div>
+                <div class="metric"><strong>Safe to spend</strong>
+                    <p id="safeToSpend">$0.00</p>
+                </div>
+            </div>
+            <p id="budgetWarning" class="notice error" hidden>Category budgets exceed estimated monthly income.</p>
+            <p class="muted">These numbers are estimates, not a bank balance. Savings is a budget target.</p>
+        </section>
+        <section>
+            <h3>My monthly budgets</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Budget</th>
+                            <th>Spent</th>
+                        </tr>
+                    </thead>
+                    <tbody id="overviewBudgetRows"></tbody>
+                </table>
+            </div>
+        </section>
     </main>
 </body>
+
 </html>

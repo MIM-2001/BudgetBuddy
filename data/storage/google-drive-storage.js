@@ -94,7 +94,8 @@ export class GoogleDriveStorage extends Storage
         //Drive refused our request
         if (!response.ok) 
         {
-            throw new AppError(ErrorType.STORAGE, 'Google Drive refused the request (' + response.status + ').');
+            throw new AppError(ErrorType.STORAGE, 'Google Drive refused the request (' 
+                + response.status + ').');
         }
         return response;
     }

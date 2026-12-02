@@ -529,4 +529,108 @@ export class SetupView {
         }
         populateCategories('setupExpenseCategory', budgets, 'Choose a category');
     }
+
+    
+}
+
+// Connects the local and Google buttons on login.html to the Controller.
+export class LoginView {
+    bind(controller, runAction) {
+
+        element('localButton').addEventListener('click', () => 
+        {
+            runAction(() => controller.handleLocal());
+        });
+        element('googleButton').addEventListener('click', () => 
+        {
+            runAction(() => controller.handleGoogle());
+        });
+    }
+
+    // After logging in, go to dashboard
+    goToApp() {
+        window.location.href = 'index.html';
+    }
+}
+
+export class ProfileView {
+    // Connect the form and buttons to the Controller.
+    bind(controller, runAction) 
+    {
+        onSubmit('profileForm', runAction, async (form) => 
+        {
+            await controller.handleSave(form);
+            element('photoInput').value = '';
+            await controller.show(today());
+        });
+
+        element('googleSignInButton').addEventListener('click', () => 
+        {
+            runAction(() => controller.handleGoogleSignIn());
+        });
+        element('signOutButton').addEventListener('click', () => 
+        {
+            runAction(() => controller.handleSignOut());
+        });
+        element('wipeButton').addEventListener('click', () => 
+        {
+            if (confirm('delete all data?')) {
+                runAction(() => controller.handleWipe());
+            }
+        });
+    }
+
+    // if user saves check new data (photo,name) local only
+    async readInput(form) 
+    {
+        const data = new FormData(form);
+        const file = data.get('photo');
+        let photo = '';
+        //empty file is still a file so need a size check
+        if (file && file.size > 0) 
+        {
+            photo = await readPhoto(file);
+        }
+        //return name of photo
+        return { name: String(data.get('name') || ''), photo: photo };
+    }
+
+    // Show the saved profile. Google users can't edit it or sign in again.
+    render(profile, isGoogle) 
+    {
+        setText('profileName', profile.name);
+        if (profile.photo)
+        {
+            element('photoPreview').src = profile.photo;
+        }
+        show('photoPreview', Boolean(profile.photo));
+        element('nameInput').disabled = isGoogle;
+        element('photoInput').disabled = isGoogle;
+        show('saveButton', !isGoogle);
+        show('googleSignInButton', !isGoogle);
+        show('signOutButton', isGoogle);
+    }
+
+    // Ask popup before transfer
+    askTransfer() {
+        
+        return confirm('Copy your data from this browser to your Google account and overwrite existing data?');
+    }
+
+    goToApp() {
+        window.location.href = 'index.html';
+    }
+
+    goToLogin() {
+        window.location.href = 'login.html';
+    }
+}
+
+function readPhoto(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read that picture.'));
+        reader.readAsDataURL(file);
+    });
 }

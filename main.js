@@ -1,8 +1,11 @@
 // APP STARTUP / DEPENDENCY INJECTION:
 // This is the one place that creates the data layer, Services, Facade and UI.
 // Controllers -> Facade -> Service -> DAO -> CacheManager -> StorageManager -> Storage.
+
 import { today } from './helpers.js';
+import { readLogin } from './services/google-sign-in.js';
 import { LocalStorage } from './data/storage/local-storage.js';
+import { GoogleDriveStorage } from './data/storage/google-drive-storage.js';
 import { StorageManager } from './data/storage-manager.js';
 import { CacheManager } from './data/cache-manager.js';
 import {
@@ -16,16 +19,36 @@ import { RecurringService } from './services/recurring-service.js';
 import { AffordabilityService } from './services/affordability-service.js';
 import { ChallengeService } from './services/challenge-service.js';
 import { SetupService } from './services/setup-service.js';
+import { ProfileService } from './services/profile-service.js';
 
-import {
+
+import 
+{
     OverviewView, TransactionView, BudgetView,
-    RecurringView, AffordabilityView, ChallengesView, SetupView
+    RecurringView, AffordabilityView, ChallengesView, SetupView,
+    LoginView, ProfileView
 } from './views.js';
-import {
-    OverviewController, TransactionController,
+import 
+{
+     OverviewController, TransactionController,
     BudgetController, RecurringController, AffordabilityController,
-    ChallengesController, SetupController
+    ChallengesController, SetupController,
+    LoginController, ProfileController
 } from './controllers.js';
+// create google storage
+function createGoogleStorage(token) 
+{
+    return new GoogleDriveStorage(() => token);
+}
+//depending on login method choose storage
+function chooseStorage(login) 
+{
+    if (login.mode === 'google') 
+    {
+        return createGoogleStorage(login.token);
+    }
+    return new LocalStorage();
+}
 
 export function buildBudgetBuddy(storage = new LocalStorage()) {
     // Step 1: Data layer. Storage -> StorageManager -> CacheManager -> DAOs.
@@ -45,11 +68,12 @@ export function buildBudgetBuddy(storage = new LocalStorage()) {
     const affordability = new AffordabilityService(spending, recurring);
     const challenge = new ChallengeService(challengeDAO, budgetDAO, transaction);
     const setup = new SetupService(profileDAO, budgetDAO, budget);
+    const profile = new ProfileService(profileDAO, cacheManager, storageManager, createGoogleStorage);
 
-    // Step 3: The Facade coordinates Services, NOT DAOs.
-    const serviceHub = new ServiceHub
+    // Step 3: The Facade coordinates from controllers to Services
+  const serviceHub = new ServiceHub
     ({
-        transaction, budget, recurring, spending, affordability, challenge, setup
+        transaction, budget, recurring, spending, affordability, challenge, setup, profile
     });
     return { storageManager, cacheManager, serviceHub };
 }
@@ -75,7 +99,25 @@ async function runAction(action) {
 }
 
 async function startBudgetBuddy() {
-    const { serviceHub } = buildBudgetBuddy(new LocalStorage());
+    const page = document.body.dataset.page;
+    //no login yet just connect neccesary buttons
+    if (page === 'login') 
+    {
+        const { serviceHub } = buildBudgetBuddy(new LocalStorage());
+        const loginController = new LoginController(new LoginView(), serviceHub);
+        loginController.view.bind(loginController, runAction);
+        return;
+    }
+    //check login
+    const login = readLogin();
+    //send to login.html if not logged in
+    if (login === null) 
+    {
+        window.location.replace('login.html');
+        return;
+    }
+
+    const { serviceHub } = buildBudgetBuddy(chooseStorage(login));
 
     const transactionController = new TransactionController(new TransactionView(), serviceHub);
     const controllers = {
@@ -85,12 +127,12 @@ async function startBudgetBuddy() {
         recurring: new RecurringController(new RecurringView(), serviceHub, transactionController),
         affordability: new AffordabilityController(new AffordabilityView(), serviceHub),
         challenges: new ChallengesController(new ChallengesView(), serviceHub),
-        setup: new SetupController(new SetupView(), serviceHub, transactionController)
+        setup: new SetupController(new SetupView(), serviceHub, transactionController),
+        profile: new ProfileController(new ProfileView(), serviceHub)
     };
 
     // main.js handles setup checks and starts the Controller for this HTML page.
     const date = today();
-    const page = document.body.dataset.page;
     const setupState = await serviceHub.setupState();
 
     if (!setupState.complete && page !== 'setup')
