@@ -1,3 +1,5 @@
+import { today } from './helpers.js';
+
 // SERVICE HUB / FACADE:
 // Controllers talk ONLY to this Facade. It delegates to the proper Service.
 // It does not create Models or call DAOs itself.
@@ -16,7 +18,11 @@ export class ServiceHub {
     // TRANSACTIONS
     async saveTransaction(item, date) {
         if (item.repeating) {
-            return await this.recurringService.add(item, date);
+            const result = await this.recurringService.add(item, date);
+            if (item.type === 'income') {
+                await this.budgetService.updateForIncome(date);
+            }
+            return result;
         }
         return await this.transactionService.addTransaction(item, date);
     }
@@ -38,21 +44,37 @@ export class ServiceHub {
         return await this.budgetService.saveBudget(item, date);
     }
 
+    async getBudgetPlan(date) {
+        return await this.budgetService.getPlan(date);
+    }
+
+    async previewBudget(item, date) {
+        return await this.budgetService.previewBudget(item, date);
+    }
+
+    async saveBudgetPlan(items, date) {
+        return await this.budgetService.savePlan(items, date);
+    }
+
     // RECURRING PAYMENTS
     async refresh(date) {
-        return await this.recurringService.recordDue(date);
+        const recorded = await this.recurringService.recordDue(date);
+        await this.budgetService.updateForIncome(date);
+        return recorded;
     }
 
     async getRecurringItems() {
         return await this.recurringService.getRecurringItems();
     }
 
-    async stopRecurring(id) {
-        return await this.recurringService.stop(id);
+    async stopRecurring(id, date = today()) {
+        await this.recurringService.stop(id);
+        await this.budgetService.updateForIncome(date);
     }
 
-    async changeRecurringAmount(id, amount) {
-        return await this.recurringService.changeAmount(id, amount);
+    async changeRecurringAmount(id, amount, date = today()) {
+        await this.recurringService.changeAmount(id, amount);
+        await this.budgetService.updateForIncome(date);
     }
 
     // AFFORDABILITY / OVERVIEW

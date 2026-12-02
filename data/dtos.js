@@ -22,6 +22,7 @@ export class BudgetDTO {
         this.amount = budget.amount;
         this.flexible = budget.flexible;
         this.createdAt = budget.createdAt;
+        this.percentage = budget.percentage;
     }
 }
 
@@ -58,5 +59,6 @@ export class ProfileDTO {
         this.name = profile.name;
         this.photo = profile.photo;
         this.setupComplete = profile.setupComplete;
+        this.lastBudgetIncome = profile.lastBudgetIncome;
     }
 }
