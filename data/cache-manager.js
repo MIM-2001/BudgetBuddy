@@ -6,11 +6,22 @@ import { AppError, ErrorType } from '../app-error.js';
  //await - wait until data is returned
 //const used when data pulled should not be modified itself.
 export class CacheManager {
-    constructor(storageManager) {
+    constructor(storageManager) 
+    {
+        //The local repo is this map. It takes the format {type, DTO(objects variables)}
         this.cache = new Map();
+        //hold Types of objects map uses
+        this.types = new Set();
+
         this.storageManager = storageManager;
     }
-    //get all of object ex "transactions"
+    //add objectType to set. this tells cacheManager what types exist
+    register(type) 
+    {
+       this.types.add(type);
+    }
+    //** -------------------- GET DATA FUNCTIONS------------------------- */
+    //get all of one object type ex "transactions"
     async get(type) {
         //cacheManager doesnt have this type -> go pull from storageManager
         if (!this.cache.has(type)) {
@@ -31,6 +42,7 @@ export class CacheManager {
         }
         return dto;
     }
+    //** -------------------- EDIT/ADD DATA FUNCTIONS------------------------- */
     //for editing specific entry
      async replaceById(type, dto) {
         const dtos = await this.get(type);
@@ -52,10 +64,12 @@ export class CacheManager {
     }
 
     // add/edit to map - ex map -> {"Transaction",(Name: "Name",Amount: 150,Type: Expense)}
+    //for mass loading data into map
     async set(type, data) {
         this.cache.set(type, data);
         await this.storageManager.save(type, data);
     }
+    //** -------------------- DELETE DATA FUNCTIONS------------------------- */
     //remove specific id from cache
     async removeById(type, id) {
         const dtos = await this.get(type);
@@ -64,11 +78,41 @@ export class CacheManager {
     }
     //Only used when cache and storage disagree
     //type is deleted so that it will then reload from storage.
-    clearCacheType(type) {
+    clearCacheType(type) 
+    {
         this.cache.delete(type);
     }
-    //Deledte Cache. used when switching to google
-    clearCacheAll() {
-        this.cache.clear();
+   
+    
+    //Sets every Type's data in Storage to be blank.
+    async clearAll() 
+    {
+        for (const type of this.types) 
+        {
+           await this.set(type, []);
+        }
     }
+    //** -------------------- TRANSFER DATA FUNCTIONS------------------------- */
+    //                        NOTE: These are for transfering Data
+    //                        From Local to Google
+    //** -------------------- ------------------------------------------------ */
+
+
+    //Load all types into map from storage using SET of types
+    async loadAll() 
+    {
+       for (const type of this.types) 
+        {
+           //loading from local
+           await this.get(type);
+        }
+    }
+    //Save all data in map to storage
+    async saveAll() 
+    {
+       for (const type of this.types) 
+        {
+           await this.storageManager.save(type, await this.get(type));
+        }
+    }    
 }

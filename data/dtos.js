@@ -57,7 +57,6 @@ export class ProfileDTO {
     constructor(profile) {
         this.name = profile.name;
         this.photo = profile.photo;
-        this.mode = profile.mode;
         this.setupComplete = profile.setupComplete;
     }
 }

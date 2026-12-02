@@ -195,3 +195,80 @@ export class SetupController {
         await this.serviceHub.finishSetup();
     }
 }
+
+
+
+// Handles login for local or google
+export class LoginController {
+    // Keep the login View and the ServiceHub.
+    constructor(view, serviceHub) {
+        this.view = view;
+        this.serviceHub = serviceHub;
+    }
+
+    // local sign in
+    async handleLocal() 
+    {
+        this.serviceHub.loginLocal();
+        //GOTO index.html
+        this.view.goToApp();
+    }
+
+    // tell facade to go run google popup and login
+    async handleGoogle() {
+        await this.serviceHub.loginWithGoogle();
+        //GOTO index.html
+        this.view.goToApp();
+    }
+}
+
+// Handles the profile page: save, Google sign in, sign out, wipe.
+export class ProfileController 
+{
+    constructor(view, serviceHub) 
+    {
+        this.view = view;
+        this.serviceHub = serviceHub;
+    }
+
+    // Load the profile and show it
+    async show(date) 
+    {
+        const profile = await this.serviceHub.loadProfile();
+        this.view.render(profile, this.serviceHub.isGoogleUser());
+    }
+
+    // Save name and photo
+    async handleSave(form) {
+        const input = await this.view.readInput(form);
+        await this.serviceHub.updateProfile(input.name, input.photo);
+    }
+
+    // Sign in to Google and ask user to confirm transfer/overwrite
+    async handleGoogleSignIn() 
+    {
+        await this.serviceHub.loginWithGoogle();
+        //wait for user to answer
+        if (this.view.askTransfer()) 
+        {
+            await this.serviceHub.transfer();
+        }
+        //GOTO index.html
+        this.view.goToApp();
+    }
+
+    async handleSignOut() 
+    {
+        this.serviceHub.signOut();
+        //GOTO login.html
+        this.view.goToLogin();
+    }
+
+    // Delete all data and restart setup
+    async handleWipe()
+    {
+        await this.serviceHub.wipeAll();
+    }
+}
+
+

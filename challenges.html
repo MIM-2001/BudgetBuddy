@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,31 +9,43 @@
     <!-- This file connects the page to our JavaScript classes. -->
     <script type="module" src="main.js"></script>
 </head>
+
 <body data-page="challenges">
     <header>
         <h1>BudgetBuddy</h1>
         <nav><a href="index.html">Overview</a>
-<a href="transactions.html">Transactions</a>
-<a href="recurring.html">Recurring Items</a>
-<a href="budgets.html">Budgets</a>
-<a href="affordability.html">Affordability</a>
-<a href="challenges.html" aria-current="page">Challenges</a></nav>
+            <a href="transactions.html">Transactions</a>
+            <a href="recurring.html">Recurring Items</a>
+            <a href="budgets.html">Budgets</a>
+            <a href="affordability.html">Affordability</a>
+            <a href="challenges.html" aria-current="page">Challenges</a>
+            <a href="profile.html">Profile</a>
+        </nav>
     </header>
     <!-- The page layout is written here. JavaScript fills in the saved data. -->
     <main>
         <h2>Challenge Recommendations</h2>
         <p id="notice" class="notice" role="status" hidden></p>
-        
-<section>
-    <p>After 28 days of tracked expenses, BudgetBuddy may recommend lowering flexible category limits.</p>
-    <p id="challengeStatus"></p>
-    <div class="table-wrap">
-        <table id="challengesTable" hidden>
-            <thead><tr><th>Category</th><th>Current limit</th><th>Suggested limit</th><th>Last 28 days</th><th>Decision</th></tr></thead>
-            <tbody id="challengeRows"></tbody>
-        </table>
-    </div>
-</section>
+
+        <section>
+            <p>After 28 days of tracked expenses, BudgetBuddy may recommend lowering flexible category limits.</p>
+            <p id="challengeStatus"></p>
+            <div class="table-wrap">
+                <table id="challengesTable" hidden>
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Current limit</th>
+                            <th>Suggested limit</th>
+                            <th>Last 28 days</th>
+                            <th>Decision</th>
+                        </tr>
+                    </thead>
+                    <tbody id="challengeRows"></tbody>
+                </table>
+            </div>
+        </section>
     </main>
 </body>
+
 </html>

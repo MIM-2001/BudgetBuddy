@@ -8,7 +8,11 @@ export class RecordDAO
     constructor(cacheManager, type) 
     {
         this.cacheManager = cacheManager;
+        // ex. "Transaction" or "Budget"
         this.type = type;
+        //sets this DAO into list in CacheManager
+        //This is so CacheManager knows what objects exist
+        cacheManager.register(type)
     }
 
     //Each DAO has its own object to DTO method

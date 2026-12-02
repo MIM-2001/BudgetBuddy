@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile - BudgetBuddy</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Google sign-in script for popup -->
+    <!--  async defer - load in background without blocking the page-->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- connect to main.js and allow it as a module to import/export other files -->
+    <script type="module" src="main.js"></script>
+</head>
+
+<!-- label for main.js to run controller-->
+
+<body data-page="profile">
+    <header>
+        <h1>BudgetBuddy</h1>
+        <nav>
+            <a href="index.html">Overview</a>
+            <a href="transactions.html">Transactions</a>
+            <a href="recurring.html">Recurring Items</a>
+            <a href="budgets.html">Budgets</a>
+            <a href="affordability.html">Affordability</a>
+            <a href="challenges.html">Challenges</a>
+            <!-- current page -->
+            <a href="profile.html" aria-current="page">Profile</a>
+        </nav>
+    </header>
+
+    <main>
+        <h2>Profile</h2>
+        <p id="notice" class="notice" role="status" hidden></p>
+
+        <section>
+            <h3>Your profile</h3>
+            <!-- show picture. hidden if no photo -->
+            <!-- TODO: placeholder picture of a student or something appropiate instead of hiding -->
+            <img id="photoPreview" alt="Profile picture" width="96" height="96" hidden>
+            <h1 id="profileName"></h1>
+            <!-- Only local users can edit these. for Google Users save button is hidden-->
+            <form id="profileForm">
+                <label>Name <input name="name" id="nameInput" maxlength="80"></label>
+                <!-- accept "image/*" limits to images only-->
+                <label>Picture <input name="photo" id="photoInput" type="file" accept="image/*"></label>
+                <!-- save new profile Data-->
+                <button type="submit" id="saveButton">Save profile</button>
+                
+                <button type="button" id="googleSignInButton" hidden>Sign in with Google</button>
+                <button type="button" id="signOutButton" hidden>Sign out</button>
+            </form>
+            <p class="muted">Delete all data, except your profile - name picture setupComplete</p>
+            <button type="button" id="wipeButton">Wipe all data</button>
+        </section>
+       
+        
+    </main>
+</body>
+
+</html>

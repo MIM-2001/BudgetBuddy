@@ -10,6 +10,7 @@ export class ServiceHub {
         this.affordabilityService = services.affordability;
         this.challengeService = services.challenge;
         this.setupService = services.setup;
+        this.profileService = services.profile;
     }
 
     // TRANSACTIONS
@@ -95,5 +96,47 @@ export class ServiceHub {
 
     async finishSetup() {
         return await this.setupService.finishSetup();
+    }
+
+     // LOGIN / PROFILE
+    loginLocal() 
+    {
+        return this.profileService.loginLocal();
+    }
+
+    async loginWithGoogle() 
+    {
+        return await this.profileService.loginWithGoogle();
+    }
+
+    async loadProfile() 
+    {
+        return await this.profileService.loadProfile();
+    }
+
+    isGoogleUser() 
+    {
+        return this.profileService.isGoogleUser();
+    }
+
+    async updateProfile(name, photo) 
+    {
+        return await this.profileService.updateProfile(name, photo);
+    }
+
+    signOut() 
+    {
+        return this.profileService.signOut();
+    }
+
+    // wipe all saved data
+    async wipeAll() 
+    {
+        return await this.profileService.wipeAll();
+    }
+    //transfer data to google
+    async transfer() 
+    {
+        return await this.profileService.transfer();
     }
 }

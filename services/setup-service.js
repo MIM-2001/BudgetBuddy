@@ -12,6 +12,7 @@ export class SetupService {
         const budgets = await this.budgetDAO.getBudgets();
         return {
             complete: Boolean(profile?.setupComplete),
+            //stage is income if no budgets yet
             stage: budgets.length === 0 ? 'income' : 'expenses'
         };
     }
@@ -21,7 +22,7 @@ export class SetupService {
     }
 
     async finishSetup() {
-        const profile = (await this.profileDAO.getProfile()) || { name: '', photo: '', mode: '' };
+        const profile = (await this.profileDAO.getProfile()) || { name: '', photo: ''};
         await this.profileDAO.saveProfile({ ...profile, setupComplete: true });
     }
 }

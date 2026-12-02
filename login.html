@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - BudgetBuddy</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Google sign-in script for popup -->
+    <!-- async defer - load in the background without blocking the page -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+     <script type="module" src="main.js"></script>
+</head>
+<body data-page="login">
+    <header>
+        <h1>BudgetBuddy</h1>
+    </header>
+
+    <main>
+        <h2>login</h2>
+        <!-- Shows an error if Google sign-in fails. Hidden until error -->
+        <p id="notice" class="notice" role="status" hidden></p>
+
+        <section>
+            <h3>Choose how to use BudgetBuddy</h3>
+            <p class="muted">local save locally, Google saves to Drive</p>
+            <div class="inline">
+                <button type="button" id="localButton">Continue with local storage</button>
+                <!-- TODO: Style this with google logo -->
+                <button type="button" id="googleButton">Sign in with Google</button>
+            </div>
+        </section>
+    </main>
+</body>
+
+</html>
