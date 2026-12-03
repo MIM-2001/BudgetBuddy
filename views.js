@@ -461,7 +461,7 @@ export class ChallengesView {
             return;
         }
 
-        setText('challengeStatus', 'Recommendations are based on the last 28 days of spending.');
+        setText('challengeStatus', 'Recommendations are based on your spending from the past month');
         show('challengesTable', true);
         for (const idea of data.ideas) {
             const row = addRow('challengeRows', [
