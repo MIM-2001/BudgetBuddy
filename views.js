@@ -165,16 +165,15 @@ export class TransactionView {
 
         function updateFields() {
             show('transactionCategoryGroup', type.value === 'expense');
-            show('transactionRepeatFields', repeat.checked);
-            show('transactionDaysGroup', repeat.checked && frequency.value === 'days');
         }
-        for (const input of [type, repeat, frequency]) {
+        for (const input of [type]) {
             input.addEventListener('change', updateFields);
         }
         updateFields();
 
         // A submit event happens when the user clicks Save on this form.
-        onSubmit('transactionForm', runAction, async (form) => {
+        onSubmit('transactionForm', runAction, async (form) => 
+        {
             await controller.handleSave(form, today());
             form.reset();
             element('transactionDate').value = today();
@@ -461,7 +460,7 @@ export class ChallengesView {
             return;
         }
 
-        setText('challengeStatus', 'Recommendations are based on your spending from the past month');
+        setText('challengeStatus', 'Recommendations are based on the last 28 days of spending.');
         show('challengesTable', true);
         for (const idea of data.ideas) {
             const row = addRow('challengeRows', [
