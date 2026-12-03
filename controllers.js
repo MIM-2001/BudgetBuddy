@@ -63,6 +63,10 @@ export class BudgetController {
         const items = this.view.readInput(form);
         await this.serviceHub.saveBudgetPlan(items, date);
     }
+
+    async handleDelete(id) {
+        await this.serviceHub.deleteBudget(id);
+    }
 }
 
 // Handles repeating payments and income entries.

@@ -176,6 +176,15 @@ export class BudgetService {
         return plan;
     }
 
+    async deleteBudget(id) {
+        await this.budgetDAO.getBudget(id);
+        const rules = await this.recurringService.getRules();
+        if (rules.some(rule => rule.active && rule.type === 'expense' && rule.categoryId === id)) {
+            throw new Error('Stop recurring expenses assigned to this category before deleting it.');
+        }
+        await this.budgetDAO.deleteBudget(id);
+    }
+
     // Retain the existing single-budget API, with the same dollar-to-percent rule.
     async saveBudget(item, date) {
         const items = [];

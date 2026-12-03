@@ -56,6 +56,10 @@ export class ServiceHub {
         return await this.budgetService.savePlan(items, date);
     }
 
+    async deleteBudget(id) {
+        return await this.budgetService.deleteBudget(id);
+    }
+
     // RECURRING PAYMENTS
     async refresh(date) {
         const recorded = await this.recurringService.recordDue(date);

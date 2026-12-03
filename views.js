@@ -211,6 +211,17 @@ export class TransactionView {
 // Handles the budget form and displays budget categories.
 export class BudgetView {
     bind(controller, runAction) {
+        this.onDelete = (budget) => runAction(async () => {
+            if (!confirm('Delete the "' + budget.name + '" category? Historical transactions will remain saved.')) {
+                return;
+            }
+            await controller.handleDelete(budget.id);
+            await controller.show(today());
+            const notice = element('notice');
+            notice.textContent = 'Budget category deleted.';
+            notice.classList.remove('error');
+            notice.hidden = false;
+        });
         this.onPreview = (row) => {
             const editNumber = row.editNumber;
             runAction(async () => {
@@ -304,6 +315,7 @@ export class BudgetView {
             };
             this.connectRow(row);
             this.inputs.push(row);
+            addCell(tableRow, '').appendChild(createButton('Delete', () => this.onDelete(budget)));
         }
     }
 }
