@@ -150,8 +150,54 @@ export class ProfileService
         await this.cacheManager.saveAll();
     }
 
-    toModel(dto) 
+    // Has the user finished first-time setup?
+    // Reads the saved profile only (no Google request), since this runs on every page load.
+    async isSetupComplete()
     {
-        return new ProfileModel(dto.name, dto.photo, dto.setupComplete);
+        const profileData = await this.profileDAO.getProfile();
+        return Boolean(profileData && profileData.setupComplete);
+    }
+
+    // Mark first-time setup as finished.
+    async completeSetup()
+    {
+        const profileData = await this.profileDAO.getProfile();
+        let profile = new ProfileModel();
+        if (profileData)
+        {
+            profile = this.toModel(profileData);
+        }
+        profile.setupComplete = true;
+        await this.profileDAO.saveProfile(profile);
+    }
+
+    // The recurring income the budgets were last calculated from.
+    // Reads the saved profile only (no Google request), since this runs on every page load.
+    async getLastBudgetIncome()
+    {
+        const profileData = await this.profileDAO.getProfile();
+        if (!profileData)
+        {
+            return undefined;
+        }
+        return profileData.lastBudgetIncome;
+    }
+
+    // Remember the recurring income the budgets were just calculated from.
+    async setLastBudgetIncome(income)
+    {
+        const profileData = await this.profileDAO.getProfile();
+        let profile = new ProfileModel();
+        if (profileData)
+        {
+            profile = this.toModel(profileData);
+        }
+        profile.lastBudgetIncome = income;
+        await this.profileDAO.saveProfile(profile);
+    }
+
+    toModel(dto)
+    {
+        return new ProfileModel(dto.name, dto.photo, dto.setupComplete, dto.lastBudgetIncome);
     }
 }

@@ -34,7 +34,15 @@ export class CacheManager {
     //pull all of type then get the one with the id you want.
     async getById(type, id) {
         const dtos = await this.get(type);
-        const dto = dtos.find(dto => dto.id === id);
+
+        //look through the list for the entry with this id
+        let dto = null;
+        for (const item of dtos) {
+            if (item.id === id) {
+                dto = item;
+                break;
+            }
+        }
 
         //null throw STORAGE ERROR
         if (!dto) {
@@ -46,44 +54,57 @@ export class CacheManager {
     //for editing specific entry
      async replaceById(type, dto) {
         const dtos = await this.get(type);
-        const index = dtos.findIndex(item => item.id === dto.id);
+
+        //find where the entry with this id is in the list (-1 = not there)
+        let index = -1;
+        for (let i = 0; i < dtos.length; i++) {
+            if (dtos[i].id === dto.id) {
+                index = i;
+                break;
+            }
+        }
         //Not found error
         if (index === -1) {
             throw new AppError(ErrorType.STORAGE, 'Saved record not found.');
         }
-        //replace old one with our new one
-        dtos[index] = dto;
-        await this.set(type, dtos);
+        //replace old one with our new one (in a copy, so the cache
+        //only changes after storage has saved it)
+        const updated = dtos.slice();
+        updated[index] = dto;
+        await this.set(type, updated);
     }
-    //addObject
+    //addObject (to a copy, so the cache only changes after storage has saved it)
     async add(type, dto)
     {
        const dtos = await this.get(type);
-       dtos.push(dto);
-       await this.set(type, dtos);
+       await this.set(type, [...dtos, dto]);
     }
 
     // add/edit to map - ex map -> {"Transaction",(Name: "Name",Amount: 150,Type: Expense)}
     //for mass loading data into map
+    //Saves to storage FIRST. If storage throws a StorageError, the cache is left
+    //unchanged, so nothing counts as saved (matches the Save Transaction diagram).
     async set(type, data) {
-        this.cache.set(type, data);
         await this.storageManager.save(type, data);
+        this.cache.set(type, data);
     }
     //** -------------------- DELETE DATA FUNCTIONS------------------------- */
     //remove specific id from cache
-    async removeById(type, id) {
-        const dtos = await this.get(type);
-        //filter out id and re-add DTO objects.
-        await this.set(type, dtos.filter(dto => dto.id !== id));
-    }
-    //Only used when cache and storage disagree
-    //type is deleted so that it will then reload from storage.
-    clearCacheType(type) 
+    async removeById(type, id) 
     {
-        this.cache.delete(type);
+        const dtos = await this.get(type);
+        //keep every entry except the one with this id, then re-add DTO objects.
+        const remaining = [];
+        for (const item of dtos) 
+        {
+            if (item.id !== id) 
+            {
+                remaining.push(item);
+            }
+        }
+        await this.set(type, remaining);
     }
-   
-    
+
     //Sets every Type's data in Storage to be blank.
     async clearAll() 
     {
@@ -98,14 +119,23 @@ export class CacheManager {
     //** -------------------- ------------------------------------------------ */
 
 
+    //Load several types into the map at the same time.
+    //Each type still waits for its own download, but the types don't wait
+    //for each other, so with Google Drive it's one wait instead of one per type.
+    async loadTypes(types) 
+    {
+        const loads = [];
+        for (const type of types) 
+        {
+            loads.push(this.get(type));
+        }
+        await Promise.all(loads);
+    }
+
     //Load all types into map from storage using SET of types
     async loadAll() 
     {
-       for (const type of this.types) 
-        {
-           //loading from local
-           await this.get(type);
-        }
+        await this.loadTypes(this.types);
     }
     //Save all data in map to storage
     async saveAll() 

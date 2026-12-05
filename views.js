@@ -1,4 +1,4 @@
-import { today, parseDate, validAmount, money } from './helpers.js';
+import { today, parseDate, money } from './helpers.js';
 
 // VIEWS: The actual pages and forms are in .html files.
 // These classes read existing form fields, listen for clicks,
@@ -18,6 +18,16 @@ function setText(id, text) {
     element(id).textContent = text;
 }
 
+// Shared error display used by startup and UI actions; no PageView needed.
+export function showError(message) {
+    const notice = document.getElementById('notice');
+    if (!notice) return;
+    notice.textContent = message;
+    notice.classList.add('error');
+    notice.hidden = false;
+    notice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 // Make a new table cell containing plain text.
 function addCell(row, text) {
     const cell = document.createElement('td');
@@ -26,12 +36,27 @@ function addCell(row, text) {
     return cell;
 }
 
-// Add a row containing plain text cells and return it for adding buttons.
-function addRow(tableId, values) {
+// Make a row containing plain text cells, without putting it on the page yet.
+function makeRow(values) {
     const row = document.createElement('tr');
     for (const value of values) addCell(row, value);
+    return row;
+}
+
+// Add a row containing plain text cells and return it for adding buttons.
+function addRow(tableId, values) {
+    const row = makeRow(values);
     element(tableId).appendChild(row);
     return row;
+}
+
+// Find the row in a table that shows the record with this id (null if none).
+// Rows remember their record's id in row.dataset.id.
+function findRow(tableId, id) {
+    for (const row of element(tableId).children) {
+        if (row.dataset.id === id) return row;
+    }
+    return null;
 }
 
 // Make a button and connect its click function.
@@ -91,23 +116,32 @@ function readAmount(value, allowZero = false) {
     }
         // The rest of the app uses cents, so convert the form value here.
     const cents = Math.round(Number(text) * 100);
-    validAmount(cents, allowZero);
+    // The regex above already rules out negatives; the Models check the upper limit.
+    if (cents === 0 && !allowZero) {
+        throw new Error('Enter an amount above zero.');
+    }
     return cents;
 }
 
 // Collect the transaction and repeat settings from a form.
-function readTransaction(form, alwaysRecurring) {
+// repeating: true on the Recurring and Setup pages, false on the Transactions page.
+function readTransaction(form, repeating) {
     const data = new FormData(form);
     const type = data.get('type');
     const date = data.get('date') || today();
-    const categoryId = type === 'expense' ? data.get('categoryId') || '' : '';
-    parseDate(date);
-    if (type === 'expense' && !categoryId) {
-        throw new Error('Choose a budget category for this expense.');
+    // Only expenses have a category.
+    let categoryId = '';
+    if (type === 'expense') {
+        categoryId = data.get('categoryId') || '';
     }
+    parseDate(date);
+    // "An expense needs a category" is a business rule, so the Model checks it.
 
-    const repeating = alwaysRecurring || data.get('repeating') === 'on';
-    const frequency = repeating ? data.get('frequency') || 'monthly' : '';
+    // Only repeating items have a frequency (monthly if none was picked).
+    let frequency = '';
+    if (repeating) {
+        frequency = data.get('frequency') || 'monthly';
+    }
     let days = [];
     if (repeating && frequency === 'days') {
         const text = String(data.get('days') || '').trim();
@@ -151,60 +185,102 @@ export class OverviewView {
 
 // Handles the transaction form and displays the transaction table.
 export class TransactionView {
+    // Category id -> name. render() fills it from the budget list, so rows
+    // can show category names (also rows added after a save).
+    constructor() {
+        this.categoryNames = new Map();
+    }
+
     // Connect the Save button and form changes to the Controller.
     bind(controller, runAction) {
-        this.onDelete = (id) => runAction(async () => {
-            await controller.handleDelete(id);
-            await controller.show(today());
-        });
+        this.onDelete = (id) => runAction(() => controller.handleDelete(id));
 
         element('transactionDate').value = today();
         const type = element('transactionType');
-        const repeat = element('transactionRepeating');
-        const frequency = element('transactionFrequency');
 
         function updateFields() {
             show('transactionCategoryGroup', type.value === 'expense');
         }
-        for (const input of [type]) {
-            input.addEventListener('change', updateFields);
-        }
+        type.addEventListener('change', updateFields);
         updateFields();
+        // Kept so clearForm() can show/hide the category field again.
+        this.updateFields = updateFields;
 
         // A submit event happens when the user clicks Save on this form.
-        onSubmit('transactionForm', runAction, async (form) => 
-        {
-            await controller.handleSave(form, today());
-            form.reset();
-            element('transactionDate').value = today();
-            updateFields();
-            await controller.show(today());
-        });
+        onSubmit('transactionForm', runAction, (form) => controller.handleSave(form, today()));
     }
 
-    // Read the transaction fields and return the entered values.
-    readInput(form, alwaysRecurring = false) {
-        return readTransaction(form, alwaysRecurring);
+    // Empty the form after a save, keeping today's date.
+    clearForm(form) {
+        form.reset();
+        element('transactionDate').value = today();
+        this.updateFields();
     }
 
-    // Show all saved transactions in the existing table.
+    // Read the transaction fields. Transactions added on this page never repeat.
+    readInput(form) {
+        return readTransaction(form, false);
+    }
+
+    // Show all saved transactions in the existing table (when the page opens).
     render(transactions, budgets) {
         populateCategories('transactionCategory', budgets, 'Choose a category');
-        // Rebuild the list from the latest data each time it changes.
-        element('transactionRows').replaceChildren();
-        show('transactionsTable', transactions.length > 0);
-        show('noTransactions', transactions.length === 0);
-
-        for (const transaction of transactions) {
-            const row = addRow('transactionRows', [
-                transaction.date, transaction.type, transaction.name,
-                money(transaction.amount), transaction.categoryName || '-',
-                transaction.recurring ? 'Yes' : 'No'
-            ]);
-            addCell(row, '').appendChild(createButton('Delete', () => {
-                if (confirm('Delete this transaction?')) this.onDelete(transaction.id);
-            }));
+        // Remember each category's name for the rows.
+        this.categoryNames = new Map();
+        for (const budget of budgets) {
+            this.categoryNames.set(budget.id, budget.name);
         }
+        element('transactionRows').replaceChildren();
+        for (const transaction of transactions) {
+            element('transactionRows').appendChild(this.buildRow(transaction));
+        }
+        this.updateEmpty();
+    }
+
+    // Add one saved transaction to the end of the table without reloading the list
+    // ("add to display list"). That's also where it is when the page is opened again.
+    addTransaction(transaction) {
+        element('transactionRows').appendChild(this.buildRow(transaction));
+        this.updateEmpty();
+    }
+
+    // Remove one deleted transaction's row.
+    removeTransaction(id) {
+        const row = findRow('transactionRows', id);
+        if (row) row.remove();
+        this.updateEmpty();
+    }
+
+    // Build one table row. Used by render() and addTransaction() so rows always match.
+    buildRow(transaction) {
+        // The category's name, or "-" when there isn't one (income).
+        let categoryName = '-';
+        if (this.categoryNames.has(transaction.categoryId)) {
+            categoryName = this.categoryNames.get(transaction.categoryId);
+        }
+        // "Yes" if a recurring item made this transaction.
+        let recurringText = 'No';
+        if (transaction.recurringId) {
+            recurringText = 'Yes';
+        }
+        const row = makeRow([
+            transaction.date, transaction.type, transaction.name,
+            money(transaction.amount), categoryName,
+            recurringText
+        ]);
+        // Remember the id so this row can be found later.
+        row.dataset.id = transaction.id;
+        addCell(row, '').appendChild(createButton('Delete', () => {
+            if (confirm('Delete this transaction?')) this.onDelete(transaction.id);
+        }));
+        return row;
+    }
+
+    // Show the table if it has rows, otherwise the "no transactions" message.
+    updateEmpty() {
+        const hasRows = element('transactionRows').children.length > 0;
+        show('transactionsTable', hasRows);
+        show('noTransactions', !hasRows);
     }
 }
 
@@ -228,15 +304,20 @@ export class BudgetView {
             flexible: element('newBudgetFlexible')
         };
         this.connectRow(this.newRow);
-        onSubmit('budgetPlanForm', runAction, async (form) => {
-            await controller.handleSave(form, today());
-            form.reset();
-            await controller.show(today());
-            const notice = element('notice');
-            notice.textContent = 'Budget plan saved.';
-            notice.classList.remove('error');
-            notice.hidden = false;
-        });
+        onSubmit('budgetPlanForm', runAction, (form) => controller.handleSave(form, today()));
+    }
+
+    // Empty the new-category fields after a save.
+    clearForm(form) {
+        form.reset();
+    }
+
+    // Tell the user the plan was saved.
+    showSaved() {
+        const notice = element('notice');
+        notice.textContent = 'Budget plan saved.';
+        notice.classList.remove('error');
+        notice.hidden = false;
     }
 
     // Remember which field the user edited. The Service does the conversion.
@@ -312,14 +393,8 @@ export class BudgetView {
 export class RecurringView {
     // Connect the recurring-item form to the Controller.
     bind(controller, runAction) {
-        this.onStop = (id) => runAction(async () => {
-            await controller.handleStop(id);
-            await controller.show(today());
-        });
-        this.onAmountChange = (item) => runAction(async () => {
-            await controller.handleChangeAmount(item);
-            await controller.show(today());
-        });
+        this.onStop = (id) => runAction(() => controller.handleStop(id, today()));
+        this.onAmountChange = (item) => runAction(() => controller.handleChangeAmount(item, today()));
 
         element('recurringDate').value = today();
         function updateFields() {
@@ -329,14 +404,22 @@ export class RecurringView {
         element('recurringType').addEventListener('change', updateFields);
         element('recurringFrequency').addEventListener('change', updateFields);
         updateFields();
+        // Kept so clearForm() can show/hide the category and days fields again.
+        this.updateFields = updateFields;
 
-        onSubmit('recurringForm', runAction, async (form) => {
-            await controller.handleAdd(form, today());
-            form.reset();
-            element('recurringDate').value = today();
-            updateFields();
-            await controller.show(today());
-        });
+        onSubmit('recurringForm', runAction, (form) => controller.handleAdd(form, today()));
+    }
+
+    // Empty the form after a save, keeping today's date.
+    clearForm(form) {
+        form.reset();
+        element('recurringDate').value = today();
+        this.updateFields();
+    }
+
+    // Read the add form. Everything added on this page repeats.
+    readInput(form) {
+        return readTransaction(form, true);
     }
 
     // Read the replacement amount for a recurring item.
@@ -345,31 +428,68 @@ export class RecurringView {
     }
 
     // Show recurring items and their Change and Stop controls.
+    // Show all recurring items (when the page opens).
     render(items, budgets) {
         populateCategories('recurringCategory', budgets, 'Choose a category');
         element('recurringRows').replaceChildren();
-        show('recurringTable', items.length > 0);
-        show('noRecurring', items.length === 0);
-
         for (const item of items) {
-            const row = addRow('recurringRows', [
-                item.name, item.type, money(item.amount),
-                item.frequency + (item.days.length ? ' (' + item.days.join(',') + ')' : ''),
-                item.active ? item.nextDate : 'Stopped'
-            ]);
-            const cell = addCell(row, '');
-            if (!item.active) continue;
-
-            const amount = addInput(cell, 'number');
-            amount.placeholder = 'New amount';
-            amount.setAttribute('aria-label', 'New payment amount for ' + item.name);
-            cell.appendChild(createButton('Change', () => {
-                this.onAmountChange({ id: item.id, amount: amount.value });
-            }));
-            cell.appendChild(createButton('Stop', () => {
-                if (confirm('Stop future repeats?')) this.onStop(item.id);
-            }));
+            element('recurringRows').appendChild(this.buildRow(item));
         }
+        this.updateEmpty();
+    }
+
+    // Add one saved recurring item to the end of the table.
+    addItem(item) {
+        element('recurringRows').appendChild(this.buildRow(item));
+        this.updateEmpty();
+    }
+
+    // Redraw just one changed item (new amount, or stopped).
+    updateItem(item) {
+        const row = findRow('recurringRows', item.id);
+        if (row) row.replaceWith(this.buildRow(item));
+    }
+
+    // Build one table row. Used by render(), addItem() and updateItem() so rows always match.
+    buildRow(item) {
+        // Add the chosen days, e.g. "days (1,15)", when there are any.
+        let frequencyText = item.frequency;
+        if (item.days.length) {
+            frequencyText = item.frequency + ' (' + item.days.join(',') + ')';
+        }
+        // Stopped items have no next date.
+        let nextText = 'Stopped';
+        if (item.active) {
+            nextText = item.nextDate;
+        }
+        const row = makeRow([
+            item.name, item.type, money(item.amount),
+            frequencyText,
+            nextText
+        ]);
+        // Remember the id so this row can be found later.
+        row.dataset.id = item.id;
+        const cell = addCell(row, '');
+        // Stopped items can't be changed, so they get no buttons.
+        if (!item.active) return row;
+
+        const amount = addInput(cell, 'number');
+        amount.placeholder = 'New amount';
+        amount.setAttribute('aria-label', 'New payment amount for ' + item.name);
+        cell.appendChild(createButton('Change', () => {
+            this.onAmountChange({ id: item.id, amount: amount.value });
+        }));
+        cell.appendChild(createButton('Stop', () => {
+            if (confirm('Stop future repeats?')) this.onStop(item.id);
+        }));
+        return row;
+    }
+
+    // Show the table if it has rows, otherwise the "no recurring items" message.
+    updateEmpty() {
+        const hasRows = element('recurringRows').children.length > 0;
+        show('recurringTable', hasRows);
+        show('noRecurring', !hasRows);
     }
 }
 
@@ -406,7 +526,7 @@ export class AffordabilityView {
     }
 
     // Display the affordability answer and supporting amounts.
-    showResult(result, input, budgets) {
+    showResult(result, input) {
         show('affordabilityResult', true);
         this.checkedPrice = input.price;
         setText('affordabilityAnswer', 'Result: ' + result.answer.toUpperCase());
@@ -415,19 +535,22 @@ export class AffordabilityView {
             'Safe to spend: ' + money(result.numbers.safe) +
             '. Purchase: ' + money(result.price) +
             '. Remaining afterward: ' + money(result.remaining) + '.');
-        setText('affordabilityShortfall', result.shortfall > 0
-            ? 'Short by ' + money(result.shortfall) +
-              '. Save about ' + money(result.weeklySaving4) + ' per week for 4 weeks.'
-            : '');
+        // Only show the shortfall line when the user is short.
+        let shortfallText = '';
+        if (result.shortfall > 0) {
+            shortfallText = 'Short by ' + money(result.shortfall) +
+                '. Save about ' + money(result.weeklySaving4) + ' per week for 4 weeks.';
+        }
+        setText('affordabilityShortfall', shortfallText);
 
-        populateCategories('purchaseCategory', budgets, 'Choose a category');
+        // The category list was filled when the page opened; just pick the checked one.
         if (input.categoryId) element('purchaseCategory').value = input.categoryId;
     }
 
     // Read the details needed to record the checked purchase.
     readExpenseInput(form) {
         const data = new FormData(form);
-        if (!data.get('categoryId')) throw new Error('Choose a category to record this purchase.');
+        // A missing category is reported by the Model when the expense is saved.
         return {
             name: data.get('name') || '',
             price: this.checkedPrice,
@@ -440,10 +563,7 @@ export class AffordabilityView {
 export class ChallengesView {
     // Connect challenge buttons to the Controller.
     bind(controller, runAction) {
-        this.onRespond = (key, answer) => runAction(async () => {
-            await controller.handleRespond({ key, answer }, today());
-            await controller.show(today());
-        });
+        this.onRespond = (key, answer) => runAction(() => controller.handleRespond({ key, answer }, today()));
     }
 
     // Show available recommendations, or explain why there are none.
@@ -467,9 +587,21 @@ export class ChallengesView {
                 idea.categoryName, money(idea.current),
                 money(idea.recommended), money(idea.spent)
             ]);
+            // Remember the idea's key so this row can be removed after an answer.
+            row.dataset.id = idea.key;
             const cell = addCell(row, '');
             cell.appendChild(createButton('Accept', () => this.onRespond(idea.key, 'accept')));
             cell.appendChild(createButton('Deny', () => this.onRespond(idea.key, 'deny')));
+        }
+    }
+
+    // Remove one answered recommendation. If none are left, say so.
+    removeIdea(key) {
+        const row = findRow('challengeRows', key);
+        if (row) row.remove();
+        if (element('challengeRows').children.length === 0) {
+            setText('challengeStatus', 'No recommendations available right now.');
+            show('challengesTable', false);
         }
     }
 
@@ -486,26 +618,30 @@ export class ChallengesView {
 export class SetupView {
     // Connect the first-time income and expense forms.
     bind(controller, runAction) {
-        for (const [formId, dateId] of [
-            ['setupIncomeForm', 'setupIncomeDate'],
-            ['setupExpenseForm', 'setupExpenseDate']
-        ]) {
+        // Which date field belongs to which form (used by clearForm).
+        this.dateIds = { setupIncomeForm: 'setupIncomeDate', setupExpenseForm: 'setupExpenseDate' };
+        for (const [formId, dateId] of Object.entries(this.dateIds)) {
             element(dateId).value = today();
-            onSubmit(formId, runAction, async (form) => {
-                await controller.handleAdd(form, today());
-                form.reset();
-                element(dateId).value = today();
-                await controller.show(today());
-            });
+            onSubmit(formId, runAction, (form) => controller.handleAdd(form, today()));
         }
-        element('finishIncome').addEventListener('click', () => runAction(async () => {
-            await controller.handleFinishIncome(today());
-            await controller.show(today());
-        }));
-        element('finishSetup').addEventListener('click', () => runAction(async () => {
-            await controller.handleFinish();
-            window.location.assign('index.html');
-        }));
+        element('finishIncome').addEventListener('click', () => runAction(() => controller.handleFinishIncome(today())));
+        element('finishSetup').addEventListener('click', () => runAction(() => controller.handleFinish()));
+    }
+
+    // Empty the form after a save, keeping today's date.
+    clearForm(form) {
+        form.reset();
+        element(this.dateIds[form.id]).value = today();
+    }
+
+    // Setup is done, go to the dashboard.
+    goToApp() {
+        window.location.assign('index.html');
+    }
+
+    // Read an income or expense form. Everything added during setup repeats.
+    readInput(form) {
+        return readTransaction(form, true);
     }
 
     // Show the current setup step and what was entered.
@@ -516,10 +652,7 @@ export class SetupView {
             element(id).replaceChildren();
         }
         for (const item of items) {
-            const list = element(item.type === 'income' ? 'setupIncomeList' : 'setupExpenseList');
-            const entry = document.createElement('li');
-            entry.textContent = item.name + ': ' + money(item.amount) + ' / ' + item.frequency;
-            list.appendChild(entry);
+            this.addItem(item);
         }
         for (const budget of budgets) {
             const entry = document.createElement('li');
@@ -527,6 +660,19 @@ export class SetupView {
             element('setupBudgetList').appendChild(entry);
         }
         populateCategories('setupExpenseCategory', budgets, 'Choose a category');
+    }
+
+    // Add one saved income or expense to its list.
+    // Used by render() and after a save, so entries always match.
+    addItem(item) {
+        let listId = 'setupExpenseList';
+        if (item.type === 'income') {
+            listId = 'setupIncomeList';
+        }
+        const list = element(listId);
+        const entry = document.createElement('li');
+        entry.textContent = item.name + ': ' + money(item.amount) + ' / ' + item.frequency;
+        list.appendChild(entry);
     }
 
     
@@ -556,12 +702,7 @@ export class ProfileView {
     // Connect the form and buttons to the Controller.
     bind(controller, runAction) 
     {
-        onSubmit('profileForm', runAction, async (form) => 
-        {
-            await controller.handleSave(form);
-            element('photoInput').value = '';
-            await controller.show(today());
-        });
+        onSubmit('profileForm', runAction, (form) => controller.handleSave(form));
 
         element('googleSignInButton').addEventListener('click', () => 
         {
@@ -591,7 +732,7 @@ export class ProfileView {
             photo = await readPhoto(file);
         }
         //return name of photo
-        return { name: String(data.get('name') || ''), photo: photo };
+        return { name: String(data.get('name')), photo: photo };
     }
 
     // Show the saved profile. Google users can't edit it or sign in again.
@@ -608,6 +749,11 @@ export class ProfileView {
         show('saveButton', !isGoogle);
         show('googleSignInButton', !isGoogle);
         show('signOutButton', isGoogle);
+    }
+
+    // Clear the chosen picture after a save.
+    clearForm() {
+        element('photoInput').value = '';
     }
 
     // Ask popup before transfer

@@ -1,19 +1,18 @@
 import { addDays, daysBetween, daysInMonth } from '../helpers.js';
 import { ChallengeModel } from '../models/challenge-model.js';
-import { BudgetModel } from '../models/budget-model.js';
 
 // CHALLENGE SERVICE: Creates suggestions and saves accepted/denied responses.
 // Preserves the original four-week budget-reduction feature.
 export class ChallengeService {
-    constructor(challengeDAO, budgetDAO, transactionService) {
+    constructor(challengeDAO, budgetService, transactionService) {
         this.challengeDAO = challengeDAO;
-        this.budgetDAO = budgetDAO;
+        this.budgetService = budgetService;
         this.transactionService = transactionService;
     }
 
     // History starts at the earliest budget's createdAt, or today if there are none.
     async historyStart(date) {
-        const budgets = await this.budgetDAO.getBudgets();
+        const budgets = await this.budgetService.getBudgets();
         if (budgets.length === 0) {
             return date;
         }
@@ -34,7 +33,7 @@ export class ChallengeService {
         const responses = (await this.challengeDAO.getChallenges()).map(d => ({ key: d.id, ...d }));
         const firstDay = addDays(date, -27);
 
-        for (const budget of await this.budgetDAO.getBudgets()) {
+        for (const budget of await this.budgetService.getBudgets()) {
             if (!budget.flexible || daysBetween(budget.createdAt, date) < 28) {
                 continue;
             }
@@ -62,28 +61,23 @@ export class ChallengeService {
         const daysRemaining = Math.max(0, 28 - daysBetween(await this.historyStart(date), date));
         const ideas = [];
         for (const idea of await this.suggest(date)) {
-            const budget = await this.budgetDAO.getBudget(idea.categoryId);
+            const budget = await this.budgetService.getBudget(idea.categoryId);
             ideas.push({ ...idea, categoryName: budget.name });
         }
         return { daysRemaining, ideas };
     }
 
-    // Check user input against current recommendations (same rule as original).
-    async checkCurrent(idea, date) {
-        const current = await this.suggest(date);
-        if (!current.some(item => item.key === idea.key)) {
-            throw new Error('That recommendation changed. Open Challenges again.');
-        }
-    }
-
     async respond(idea, accept, date) {
-        await this.checkCurrent(idea, date);
-        const dto = await this.budgetDAO.getBudget(idea.categoryId);
+        const dto = await this.budgetService.getBudget(idea.categoryId);
 
         if (accept) {
-            const budget = new BudgetModel(dto.name, dto.amount, dto.flexible, dto.createdAt, dto.id, dto.percentage);
-            budget.setBudget(idea.recommended);
-            await this.budgetDAO.editBudget(budget);
+            await this.budgetService.changeAmount(idea.categoryId, idea.recommended);
+        }
+
+        // Save the answer as "accepted" or "denied".
+        let status = 'denied';
+        if (accept) {
+            status = 'accepted';
         }
 
         await this.challengeDAO.addChallenge({
@@ -92,7 +86,7 @@ export class ChallengeService {
             limit: idea.recommended,
             startDate: date,
             endDate: date,
-            status: accept ? 'accepted' : 'denied'
+            status: status
         });
     }
 }

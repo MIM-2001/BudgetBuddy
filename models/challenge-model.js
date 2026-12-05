@@ -8,4 +8,5 @@ export class ChallengeModel {
         this.recommended = details.recommended;
         this.spent = details.spent;
     }
+
 }

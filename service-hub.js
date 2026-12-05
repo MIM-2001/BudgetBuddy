@@ -9,22 +9,29 @@ export class ServiceHub {
         this.budgetService = services.budget;
         this.recurringService = services.recurring;
         this.spendingService = services.spending;
-        this.affordabilityService = services.affordability;
         this.challengeService = services.challenge;
         this.setupService = services.setup;
         this.profileService = services.profile;
     }
 
     // TRANSACTIONS
+    // A one-time transaction goes straight to TransactionService (Save Transaction diagram).
+    // A recurring item is added by RecurringService; then SpendingService records any
+    // payments already due, and SetupService updates the budgets for new income.
     async saveTransaction(item, date) {
         if (item.repeating) {
-            const result = await this.recurringService.add(item, date);
+            const saved = await this.recurringService.addRecurringTransaction(
+                item.type, item.name, item.categoryId, item.amount,
+                item.frequency, item.days, item.startDate);
+            await this.spendingService.recordDuePayments(date);
             if (item.type === 'income') {
-                await this.budgetService.updateForIncome(date);
+                await this.setupService.updateBudgets(date);
             }
-            return result;
+            // Recording moved its next date forward, so send back the up-to-date item.
+            return await this.recurringService.getRecurringTransaction(saved.id);
         }
-        return await this.transactionService.addTransaction(item, date);
+        return await this.transactionService.addTransaction(
+            item.type, item.name, item.categoryId, item.amount, item.date, date);
     }
 
     async getTransactions() {
@@ -36,66 +43,55 @@ export class ServiceHub {
     }
 
     // BUDGETS
-    async getBudgets(date) {
-        return await this.budgetService.getBudgets(date);
-    }
-
-    async saveBudget(item, date) {
-        return await this.budgetService.saveBudget(item, date);
+    // The budget categories, for category lists (no spending totals needed).
+    async getBudgets() {
+        return await this.budgetService.getBudgets();
     }
 
     async getBudgetPlan(date) {
-        return await this.budgetService.getPlan(date);
+        return await this.spendingService.getBudgetPlan(date);
     }
 
     async previewBudget(item, date) {
-        return await this.budgetService.previewBudget(item, date);
+        return await this.spendingService.previewBudget(item, date);
     }
 
     async saveBudgetPlan(items, date) {
-        return await this.budgetService.savePlan(items, date);
+        return await this.spendingService.saveBudgetPlan(items, date);
     }
 
     // RECURRING PAYMENTS
+    // Record payments due since the last visit, then update budgets for income changes.
     async refresh(date) {
-        const recorded = await this.recurringService.recordDue(date);
-        await this.budgetService.updateForIncome(date);
-        return recorded;
+        await this.spendingService.recordDuePayments(date);
+        await this.setupService.updateBudgets(date);
     }
 
     async getRecurringItems() {
-        return await this.recurringService.getRecurringItems();
+        return await this.recurringService.getRecurringTransactions();
     }
 
+    // Returns the stopped item so the page can redraw just that row.
     async stopRecurring(id, date = today()) {
-        await this.recurringService.stop(id);
-        await this.budgetService.updateForIncome(date);
+        const recurringTransaction = await this.recurringService.stop(id);
+        await this.setupService.updateBudgets(date);
+        return recurringTransaction;
     }
 
+    // Returns the changed item so the page can redraw just that row.
     async changeRecurringAmount(id, amount, date = today()) {
-        await this.recurringService.changeAmount(id, amount);
-        await this.budgetService.updateForIncome(date);
+        const recurringTransaction = await this.recurringService.changeAmount(id, amount);
+        await this.setupService.updateBudgets(date);
+        return recurringTransaction;
     }
 
     // AFFORDABILITY / OVERVIEW
     async canAfford(price, categoryId, date) {
-        return await this.affordabilityService.evaluatePurchase(price, categoryId, date);
+        return await this.spendingService.evaluatePurchase(price, categoryId, date);
     }
 
     async getDashboard(date) {
-        const numbers = await this.affordabilityService.getSafeToSpend(date);
-        const budgets = await this.budgetService.getBudgets(date);
-        const summary = await this.spendingService.summary(date);
-        let allocated = 0;
-        for (const budget of budgets) {
-            allocated += budget.amount;
-        }
-        return {
-            ...numbers,
-            spent: summary.spent,
-            budgets: budgets,
-            overAllocated: allocated > numbers.income
-        };
+        return await this.spendingService.getDashboard(date);
     }
 
     // CHALLENGES

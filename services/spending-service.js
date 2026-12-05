@@ -1,29 +1,169 @@
-// SPENDING SERVICE: calculates spent amounts and budget balances.
+// Keep 10% of income aside as a safety buffer.
+const BUFFER_PERCENT = 0.1;
+// A purchase that uses 80% or more of what's safe to spend is "tight".
+const TIGHT_PERCENT = 0.8;
+
+// Coordinates the Budget, Transaction and Recurring services to combine their data.
+// It doesn't repeat anything those services already do.
 export class SpendingService {
-    constructor(budgetDAO, transactionService, recurringService) {
-        this.budgetDAO = budgetDAO;
-        this.transactionService = transactionService;
-        this.recurringService = recurringService;
+  constructor(budgetService, transactionService, recurringService) {
+    this.budgetService = budgetService;
+    this.transactionService = transactionService;
+    this.recurringService = recurringService;
+  }
+
+  // Record a transaction for every recurring payment that is due
+  // Runs when a page loads.
+  async recordDuePayments(today) {
+    //for every recurring transaction return it if
+    for (const Recurring of await this.recurringService.getDueRecurringTransactions(
+      today,
+    )) {
+      let next = Recurring.nextDate;
+      // Catch up on payments due
+      while (next <= today) {
+        await this.transactionService.addTransaction(
+          Recurring.type,
+          Recurring.name,
+          Recurring.categoryId,
+          Recurring.amount,
+          next,
+          today,
+          Recurring.id,
+        );
+
+        // set to next payment date
+        next = await this.recurringService.advanceNextDate(Recurring.id);
+      }
+    }
+  }
+
+  // Moved from BudgetService.getPlan: income and budgets (with spent) for the Budgets page.
+  async getBudgetPlan(date) {
+    const income = await this.recurringService.monthlyRecurringIncome(date);
+    const plan = await this.budgetService.getPlan(income);
+    await this.addSpent(plan.budgets, date);
+    return plan;
+  }
+
+  // Add what was spent this month to each budget (Budgets page and Overview).
+  async addSpent(budgets, date) {
+    for (const budget of budgets) {
+      budget.spent = await this.transactionService.monthlySpent(
+        budget.id,
+        date,
+      );
+    }
+  }
+
+  async previewBudget(item, date) {
+    const income = await this.recurringService.monthlyRecurringIncome(date);
+    return this.budgetService.convertBudget(item, income);
+  }
+
+  // Returns the saved plan with spent amounts, so the Budgets page can
+  // redraw from it without loading the plan a second time.
+  async saveBudgetPlan(items, date) {
+    const income = await this.recurringService.monthlyRecurringIncome(date);
+    const plan = await this.budgetService.savePlan(items, date, income);
+    await this.addSpent(plan.budgets, date);
+    return plan;
+  }
+
+  // How much is left in one budget category this month.
+  async budgetRemaining(categoryId, today) {
+    const budget = await this.budgetService.getBudget(categoryId);
+    const spent = await this.transactionService.monthlySpent(categoryId, today);
+
+    return budget.amount - spent;
+  }
+
+  // ---------- SAFE TO SPEND ----------
+
+  // Money left this month after setting aside unpaid bills and a 10% buffer.
+  async getSafeToSpend(today) {
+    const summary = await this.transactionService.summary(today);
+    const bills = await this.recurringService.unpaidTotalBills(today);
+    const buffer = Math.round(summary.income * BUFFER_PERCENT);
+    const safe = Math.max(0, summary.left - bills - buffer);
+
+    return {
+      income: summary.income,
+      spent: summary.spent,
+      left: summary.left,
+      bills: bills,
+      buffer: buffer,
+      safe: safe,
+    };
+  }
+
+  // Everything the Overview page shows.
+  async getDashboard(today) {
+    const numbers = await this.getSafeToSpend(today);
+    // Budgets with what was spent this month, for the Overview table.
+    const budgets = await this.budgetService.getBudgets();
+    await this.addSpent(budgets, today);
+
+    // Add up every budget's limit to see if more is planned than comes in.
+    let allocated = 0;
+    for (const budget of budgets) {
+      allocated = allocated + budget.amount;
     }
 
-    // Return this month's income, spending, and money left.
-    async summary(date) {
-        const income = await this.recurringService.monthlyIncome(date);
-        const spent = await this.transactionService.monthlySpent('', date);
-        const left = income - spent;
+    return {
+      income: numbers.income,
+      spent: numbers.spent,
+      bills: numbers.bills,
+      buffer: numbers.buffer,
+      safe: numbers.safe,
+      budgets: budgets,
+      overAllocated: allocated > numbers.income,
+    };
+  }
 
-        return {
-            income: income,
-            spent: spent,
-            left: left
-        };
+  // ---------- PURCHASE CHECK ----------
+
+  // Answer yes, no, or tight for a purchase. Nothing is saved.
+  async evaluatePurchase(price, categoryId, today) {
+    const numbers = await this.getSafeToSpend(today);
+    // How much extra money the user would need.
+    const shortfall = Math.max(0, price - numbers.safe);
+
+    const result = {
+      price: price,
+      numbers: numbers,
+      remaining: numbers.safe - price,
+      shortfall: shortfall,
+      weeklySaving4: Math.ceil(shortfall / 4),
+      answer: "yes",
+      reason: "Fits within the checked allowances.",
+    };
+
+    // Costs more than is safe to spend.
+    if (price > numbers.safe) {
+      result.answer = "no";
+      result.reason = "Above the overall allowance.";
+      return result;
     }
 
-    // Subtract category spending from its budget limit.
-    async budgetRemaining(categoryId, date) {
-        const budget = await this.budgetDAO.getBudget(categoryId);
-        const spent = await this.transactionService.monthlySpent(categoryId, date);
-
-        return budget.amount - spent;
+    // Look up the category's remaining budget, if one was chosen.
+    if (categoryId) {
+      result.categoryRemaining = await this.budgetRemaining(categoryId, today);
     }
+
+    // Uses most of what's safe to spend.
+    if (price >= numbers.safe * TIGHT_PERCENT) {
+      result.answer = "tight";
+      result.reason = "Uses at least 80% of the allowance.";
+      return result;
+    }
+
+    // Fits overall, but not in the chosen category.
+    if (categoryId && price > result.categoryRemaining) {
+      result.answer = "tight";
+      result.reason = "Above the remaining category budget.";
+    }
+
+    return result;
+  }
 }

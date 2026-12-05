@@ -16,7 +16,6 @@ import { SpendingService } from './services/spending-service.js';
 import { TransactionService } from './services/transaction-service.js';
 import { BudgetService } from './services/budget-service.js';
 import { RecurringService } from './services/recurring-service.js';
-import { AffordabilityService } from './services/affordability-service.js';
 import { ChallengeService } from './services/challenge-service.js';
 import { SetupService } from './services/setup-service.js';
 import { ProfileService } from './services/profile-service.js';
@@ -26,7 +25,7 @@ import
 {
     OverviewView, TransactionView, BudgetView,
     RecurringView, AffordabilityView, ChallengesView, SetupView,
-    LoginView, ProfileView
+    LoginView, ProfileView, showError
 } from './views.js';
 import 
 {
@@ -61,31 +60,27 @@ export function buildBudgetBuddy(storage = new LocalStorage()) {
     const profileDAO = new ProfileDAO(cacheManager);
 
     // Step 2: Services, each given only the DAOs/Services it needs.
-    const transaction = new TransactionService(transactionDAO, budgetDAO);
-    const recurring = new RecurringService(recurringDAO, transaction, budgetDAO);
-    const budget = new BudgetService(budgetDAO, transaction, recurring, profileDAO);
-    const spending = new SpendingService(budgetDAO, transaction, recurring);
-    const affordability = new AffordabilityService(spending, recurring);
-    const challenge = new ChallengeService(challengeDAO, budgetDAO, transaction);
-    const setup = new SetupService(profileDAO, budgetDAO, budget);
+    // Transaction, Recurring and Budget only use their own data.
+    // Spending, Challenge and Setup combine other Services.
+    const transaction = new TransactionService(transactionDAO);
+    const recurring = new RecurringService(recurringDAO);
+    const budget = new BudgetService(budgetDAO);
+    const spending = new SpendingService(budget, transaction, recurring);
+    const challenge = new ChallengeService(challengeDAO, budget, transaction);
     const profile = new ProfileService(profileDAO, cacheManager, storageManager, createGoogleStorage);
+    const setup = new SetupService(profile, budget, recurring);
 
     // Step 3: The Facade coordinates from controllers to Services
   const serviceHub = new ServiceHub
     ({
-        transaction, budget, recurring, spending, affordability, challenge, setup, profile
+        transaction, budget, recurring, spending, challenge, setup, profile
     });
-    return { storageManager, cacheManager, serviceHub };
-}
-
-// Shared error display used by startup and UI actions; no PageView needed.
-function showError(message) {
-    const notice = document.getElementById('notice');
-    if (!notice) return;
-    notice.textContent = message;
-    notice.classList.add('error');
-    notice.hidden = false;
-    notice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    // Every app page reads these four types, so they are downloaded at the same
+    // time when a page opens instead of one after another (matters for Google Drive).
+    const loadStartupData = () => cacheManager.loadTypes([
+        profileDAO.type, budgetDAO.type, recurringDAO.type, transactionDAO.type
+    ]);
+    return { storageManager, cacheManager, serviceHub, loadStartupData };
 }
 
 // Views receive this function to run Controller actions safely.
@@ -117,22 +112,23 @@ async function startBudgetBuddy() {
         return;
     }
 
-    const { serviceHub } = buildBudgetBuddy(chooseStorage(login));
+    const { serviceHub, loadStartupData } = buildBudgetBuddy(chooseStorage(login));
 
-    const transactionController = new TransactionController(new TransactionView(), serviceHub);
     const controllers = {
         index: new OverviewController(new OverviewView(), serviceHub),
-        transactions: transactionController,
+        transactions: new TransactionController(new TransactionView(), serviceHub),
         budgets: new BudgetController(new BudgetView(), serviceHub),
-        recurring: new RecurringController(new RecurringView(), serviceHub, transactionController),
+        recurring: new RecurringController(new RecurringView(), serviceHub),
         affordability: new AffordabilityController(new AffordabilityView(), serviceHub),
         challenges: new ChallengesController(new ChallengesView(), serviceHub),
-        setup: new SetupController(new SetupView(), serviceHub, transactionController),
+        setup: new SetupController(new SetupView(), serviceHub),
         profile: new ProfileController(new ProfileView(), serviceHub)
     };
 
     // main.js handles setup checks and starts the Controller for this HTML page.
     const date = today();
+    // Download the data every page needs all at once (one wait instead of four).
+    await loadStartupData();
     const setupState = await serviceHub.setupState();
 
     if (!setupState.complete && page !== 'setup')
@@ -159,14 +155,10 @@ async function startBudgetBuddy() {
     }
 
     // Connect button/form events, then display the page's saved data.
+    // Due recurring payments were recorded above when the page opened,
+    // so clicks don't refresh again; they only do their own action.
     if (controller.view.bind) {
-        const runPageAction = (action) => runAction(async () => {
-            if (page !== 'setup') {
-                await serviceHub.refresh(today());
-            }
-            await action();
-        });
-        controller.view.bind(controller, runPageAction);
+        controller.view.bind(controller, runAction);
     }
     await controller.show(date);
 }

@@ -1,3 +1,5 @@
+import { AppError, ErrorType } from './app-error.js';
+
 // Helpers shared by the different parts of BudgetBuddy.
 // Saved dates use YYYY-MM-DD. All money is stored in whole cents.
 
@@ -11,28 +13,46 @@ export function today() {
     return makeDate(year, month, day);
 }
 
+//get year from calendar YYYY-MM-DD string 
+export function getYear(text) 
+{
+    return Number(text.slice(0, 4));
+}
+
+
+//get month from calendar YYYY-MM-DD string 
+export function getMonth(text) 
+{
+    return Number(text.slice(5, 7));
+}
+
+//get day from calendar YYYY-MM-DD string 
+export function getDay(text) 
+{
+    return Number(text.slice(8, 10));
+}
 // Check a date string and turn it into a Date object.
 export function parseDate(text) {
     // Examples of the correct format: 2026-11-29 or 2026-02-15.
     if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-        throw new Error('Use YYYY-MM-DD for dates.');
+       throw new AppError(ErrorType.VALIDATION,'Use YYYY-MM-DD for dates.');
     }
 
     // Noon UTC avoids daylight-saving problems when working with dates.
     const date = new Date(text + 'T12:00:00Z');
 
     if (!Number.isFinite(date.getTime())) {
-        throw new Error('That date does not exist.');
+        throw new AppError(ErrorType.VALIDATION,'That date does not exist.');
     }
 
     if (date.toISOString().slice(0, 10) !== text) {
-        throw new Error('That date does not exist.');
+        throw new AppError(ErrorType.VALIDATION,'That date does not exist.');
     }
 
     const year = date.getUTCFullYear();
 
     if (year < 1900 || year > 2100) {
-        throw new Error('Use a year from 1900 through 2100.');
+        throw new AppError(ErrorType.VALIDATION,'Use a year from 1900 through 2100.');
     }
 
     return date;
@@ -77,19 +97,6 @@ export function monthEnd(text) {
 export function daysInMonth(text) {
     const lastDay = parseDate(monthEnd(text));
     return lastDay.getUTCDate();
-}
-
-// Reject amounts that are negative, too large, or not whole cents.
-export function validAmount(amount, allowZero = false) {
-    let minimum = 1;
-
-    if (allowZero) {
-        minimum = 0;
-    }
-
-    if (!Number.isSafeInteger(amount) || amount < minimum || amount > 100000000000) {
-        throw new Error('Enter a valid positive amount (at most $1 billion).');
-    }
 }
 
 // Turn cents into a dollar amount for display.

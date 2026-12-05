@@ -35,16 +35,8 @@ export class TransactionDAO extends RecordDAO {
         return this.cacheManager.get(this.type);
     }
 
-    getTransaction(id) {
-        return this.cacheManager.getById(this.type, id);
-    }
-
     addTransaction(transaction) {
         return this.cacheManager.add(this.type, this.toDTO(transaction));
-    }
-
-    editTransaction(transaction) {
-        return this.cacheManager.replaceById(this.type, this.toDTO(transaction));
     }
 
     deleteTransaction(id) {
@@ -69,16 +61,17 @@ export class BudgetDAO extends RecordDAO {
         return this.cacheManager.getById(this.type, id);
     }
 
-    addBudget(budget) {
-        return this.cacheManager.add(this.type, this.toDTO(budget));
+    // Save the whole list of budgets at once (replaces the saved list).
+    saveBudgets(budgets) {
+        const dtos = [];
+        for (const budget of budgets) {
+            dtos.push(this.toDTO(budget));
+        }
+        return this.cacheManager.set(this.type, dtos);
     }
 
     editBudget(budget) {
         return this.cacheManager.replaceById(this.type, this.toDTO(budget));
-    }
-
-    deleteBudget(id) {
-        return this.cacheManager.removeById(this.type, id);
     }
 }
 
@@ -106,10 +99,6 @@ export class RecurringTransactionDAO extends RecordDAO {
     editRecurringTransaction(item) {
         return this.cacheManager.replaceById(this.type, this.toDTO(item));
     }
-
-    deleteRecurringTransaction(id) {
-        return this.cacheManager.removeById(this.type, id);
-    }
 }
 
 export class ChallengeDAO extends RecordDAO {
@@ -125,16 +114,8 @@ export class ChallengeDAO extends RecordDAO {
         return this.cacheManager.get(this.type);
     }
 
-    getChallenge(id) {
-        return this.cacheManager.getById(this.type, id);
-    }
-
     addChallenge(challenge) {
         return this.cacheManager.add(this.type, this.toDTO(challenge));
-    }
-
-    updateChallenge(challenge) {
-        return this.cacheManager.replaceById(this.type, this.toDTO(challenge));
     }
 }
 

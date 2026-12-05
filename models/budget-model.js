@@ -19,7 +19,8 @@ export class BudgetModel {
     }
 
     // Change the limit after checking that the amount is valid.
-    setBudget(amount) {
+    setBudget(amount) 
+    {
         // A calculated limit can combine several income sources.
         if (!Number.isSafeInteger(amount) || amount < 0) {
             throw new Error('Enter a nonnegative budget amount in whole cents.');

@@ -1,101 +1,104 @@
-import { monthEnd, parseDate, validAmount } from '../helpers.js';
+import { monthEnd } from '../helpers.js';
 import { RecurringTransactionModel } from '../models/recurring-transaction-model.js';
 
 // RECURRING SERVICE: Business use cases for repeating income and expenses.
 // RecurringTransactionModel calculates dates; this Service saves via the DAOs.
-export class RecurringService {
-    constructor(recurringDAO, transactionService, budgetDAO) {
+export class RecurringService 
+{
+    constructor(recurringDAO) 
+    {
         this.recurringDAO = recurringDAO;
-        this.transactionService = transactionService;
-        this.budgetDAO = budgetDAO;
     }
 
-    // Load every saved rule as a RecurringTransactionModel.
-    async getRules() {
+    // Load every recurring transaction from storage/cacheManager.
+    async getRecurringTransactions() 
+    {
         const dtos = await this.recurringDAO.getRecurringTransactions();
-        return dtos.map(dto => this.toModel(dto));
-    }
+        const recurringTransactions = [];
 
-    async getRecurringItems() {
-        const rules = await this.getRules();
-        return rules.map(rule => ({
-            id: rule.id,
-            name: rule.name,
-            type: rule.type,
-            amount: rule.amount,
-            frequency: rule.frequency,
-            days: rule.days.slice(),
-            nextDate: rule.nextDate,
-            active: rule.active
-        }));
-    }
-
-    async add(item, date) {
-        // Throws if the category does not exist.
-        if (item.type === 'expense') {
-            await this.budgetDAO.getBudget(item.categoryId);
+        for (const dto of dtos) 
+        {
+            recurringTransactions.push(this.toModel(dto));
         }
-        await this.recurringDAO.addRecurringTransaction(new RecurringTransactionModel(item));
-        const recorded = await this.recordDue(date);
-        return { repeating: true, recorded };
+
+        return recurringTransactions;
     }
 
-    // Record any scheduled payments that are now due.
-    async recordDue(date) {
-        parseDate(date);
-        let count = 0;
+    //get specific recurring transaction by id
+    async getRecurringTransaction(id) 
+    {
+        const dto = await this.recurringDAO.getRecurringTransaction(id);
+        return this.toModel(dto);
+    }
+    
 
-        for (const rule of await this.getRules()) {
-            if (!rule.active) {
-                continue;
-            }
 
-            const startingNext = rule.nextDate;
+    // Add a new recurringTransaction to storage/cacheManager.
+    async addRecurringTransaction(type, name, categoryId, amount, frequency, days, startDate) 
+    {
+        const recurringTransaction = new RecurringTransactionModel(type, name, categoryId, amount, frequency, days, startDate);
+        recurringTransaction.validate();
 
-            // Catch up on payments that were due while the app was closed.
-            while (rule.nextDate <= date) {
-                const details = {
-                    id: rule.id + ':' + rule.nextDate,
-                    type: rule.type,
-                    name: rule.name,
-                    amount: rule.amount,
-                    date: rule.nextDate,
-                    categoryId: rule.categoryId,
-                    recurringId: rule.id
-                };
+        //set next payment date for transaction
+        recurringTransaction.nextDate = recurringTransaction.firstDate();
 
-                const transaction = await this.transactionService.addTransaction(details, date);
+        // Save it to storage/cacheManager.
+        await this.recurringDAO.addRecurringTransaction(recurringTransaction);
+        //return to display in view
+        return recurringTransaction;
+    }
 
-                if (transaction) {
-                    count = count + 1;
-                }
+    // for every recurring Transaciton check 
+    // if its next payment is due and return it
+    //(returned to spending service which then uses it to create transactions)
+    async getDueRecurringTransactions(today) 
+    {
+        const dueTransactions = [];
 
-                // Move to the next payment date after recording this one.
-                rule.nextDate = rule.nextAfter(rule.nextDate);
-            }
-
-            if (rule.nextDate !== startingNext) {
-                await this.recurringDAO.editRecurringTransaction(rule);
+        for (const recurringTransaction of await this.getRecurringTransactions()) 
+        {
+            if (recurringTransaction.active && recurringTransaction.nextDate <= today) 
+            {
+                dueTransactions.push(recurringTransaction);
             }
         }
 
-        return count;
+        return dueTransactions;
     }
 
-    // Find bills still expected before this month ends.
-    async upcomingBills(date) {
+
+    //advance a recurring transaction to its next payment date
+    async advanceNextDate(id) 
+    {
+        const recurringTransaction = await this.getRecurringTransaction(id);
+        recurringTransaction.nextDate = recurringTransaction.nextAfter(recurringTransaction.nextDate);
+        await this.recurringDAO.editRecurringTransaction(recurringTransaction);
+        return recurringTransaction.nextDate;
+    }
+
+
+    // Find bills still expected to be paid this month from
+    //the recurring transactions
+    async upcomingBills(today) 
+    {
         const bills = [];
-        const lastDay = monthEnd(date);
+        const lastDay = monthEnd(today);
 
-        for (const rule of await this.getRules()) {
-            if (!rule.active || rule.type !== 'expense') {
+        for (const rule of await this.getRecurringTransactions()) 
+        {
+            //only want active and expenses
+            if (!rule.active || rule.type !== 'expense') 
+            {
                 continue;
             }
 
             let next = rule.nextDate;
 
-            while (next <= lastDay) {
-                if (next > date) {
+            //
+            while (next <= lastDay) 
+            {
+                if (next > today) 
+                {
                     bills.push({ name: rule.name, date: next, amount: rule.amount });
                 }
                 next = rule.nextAfter(next);
@@ -104,70 +107,61 @@ export class RecurringService {
 
         return bills;
     }
-
-    async unpaidTotal(date) {
+    //total payments after today to end of month
+    async unpaidTotalBills(today) 
+    {
         let total = 0;
-        for (const bill of await this.upcomingBills(date)) {
-            total += bill.amount;
+
+        for (const bill of await this.upcomingBills(today)) 
+        {
+            total = total + bill.amount;
         }
+
         return total;
     }
-
-    // Turn off future payments for this rule.
-    async stop(id) {
-        const rule = this.toModel(await this.recurringDAO.getRecurringTransaction(id));
-        rule.active = false;
-        await this.recurringDAO.editRecurringTransaction(rule);
+    //stop this from making future payments
+    async stop(id) 
+    {
+        const recurringTransaction = await this.getRecurringTransaction(id);
+        recurringTransaction.active = false;
+        await this.recurringDAO.editRecurringTransaction(recurringTransaction);
+        return recurringTransaction;
     }
+
 
     // Update the amount for future occurrences.
-    async changeAmount(id, amount) {
-        const rule = this.toModel(await this.recurringDAO.getRecurringTransaction(id));
-        validAmount(amount);
-        rule.amount = amount;
-        await this.recurringDAO.editRecurringTransaction(rule);
+     async changeAmount(id, amount) 
+    {
+        const recurringTransaction = await this.getRecurringTransaction(id);
+        recurringTransaction.amount = amount;
+        recurringTransaction.validate();
+        await this.recurringDAO.editRecurringTransaction(recurringTransaction);
+        return recurringTransaction;
     }
 
-    // Budgets use only repeating income whose start date has arrived.
-    async monthlyRecurringIncome(date) {
-        parseDate(date);
+    // how much income user can expect from recurring transactions this month
+    async monthlyRecurringIncome(today)
+    {
         let total = 0;
-        for (const rule of await this.getRules()) {
-            if (rule.active && rule.type === 'income' && rule.startDate <= date) {
-                total += rule.monthlyValue();
-            }
-        }
-        return total;
-    }
 
-    // Estimate this month's income using repeating and one-time income.
-    async monthlyIncome(date) {
-        let total = await this.monthlyRecurringIncome(date);
-        const currentMonth = date.slice(0, 7);
-        const rules = await this.getRules();
-
-        // Add one-time income and recorded payments from stopped rules.
-        for (const transaction of await this.transactionService.getTransactions()) {
-            if (transaction.type !== 'income') {
-                continue;
-            }
-
-            if (transaction.date.slice(0, 7) !== currentMonth) {
-                continue;
-            }
-
-            const matchingRule = rules.find(rule => rule.id === transaction.recurringId);
-
-            // Active recurring payments were already counted in the estimate.
-            if (!matchingRule || !matchingRule.active) {
-                total = total + transaction.amount;
+        for (const recurringTransaction of await this.getRecurringTransactions()) 
+        {
+            if (recurringTransaction.active && recurringTransaction.type === 'income' && recurringTransaction.startDate <= today) 
+            {
+                total = total + recurringTransaction.monthlyValue();
             }
         }
 
         return total;
+        
     }
+
+    
 
     toModel(dto) {
-        return new RecurringTransactionModel(dto);
+         return new RecurringTransactionModel(
+            dto.type, dto.name, dto.categoryId, 
+            dto.amount,dto.frequency, dto.days, dto.startDate,
+             dto.nextDate, dto.active, dto.id);
     }
 }

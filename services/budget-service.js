@@ -1,30 +1,37 @@
-import { validAmount } from '../helpers.js';
 import { BudgetModel } from '../models/budget-model.js';
 
 // BUDGET SERVICE: Owns percentage plans, dollar conversions and limit updates.
+// Monthly recurring income is passed in by the services that coordinate
+// (SpendingService, SetupService), so this Service only needs the budget data.
 export class BudgetService {
-    constructor(budgetDAO, transactionService, recurringService, profileDAO) {
+    constructor(budgetDAO) {
         this.budgetDAO = budgetDAO;
-        this.transactionService = transactionService;
-        this.recurringService = recurringService;
-        this.profileDAO = profileDAO;
     }
 
-    async getBudgets(date) {
+    // Every saved budget category as a BudgetModel.
+    async getBudgets() {
         const budgets = [];
-        for (const budget of await this.budgetDAO.getBudgets()) {
-            budgets.push({
-                id: budget.id, name: budget.name, amount: budget.amount,
-                percentage: budget.percentage, flexible: budget.flexible,
-                spent: await this.transactionService.monthlySpent(budget.id, date)
-            });
+        for (const dto of await this.budgetDAO.getBudgets()) {
+            budgets.push(this.toModel(dto));
         }
         return budgets;
     }
 
-    async getPlan(date) {
-        const income = await this.recurringService.monthlyRecurringIncome(date);
-        const budgets = await this.getBudgets(date);
+    // One budget category by id. Throws if it does not exist.
+    async getBudget(id) {
+        return this.toModel(await this.budgetDAO.getBudget(id));
+    }
+
+    // Change one category's monthly limit (used by accepted challenges).
+    async changeAmount(id, amount) {
+        const budget = await this.getBudget(id);
+        budget.setBudget(amount);
+        await this.budgetDAO.editBudget(budget);
+        return budget;
+    }
+
+    async getPlan(income) {
+        const budgets = await this.getBudgets();
         for (const budget of budgets) {
             // Old saved categories get a preview; saving the plan stores it.
             if (!this.hasPercentage(budget) && income > 0) {
@@ -46,9 +53,13 @@ export class BudgetService {
         return Number(text);
     }
 
+    // Work out a category's dollar amount and percentage from whichever one was typed.
+    // Used for the live preview (through SpendingService) and when saving a plan.
     convertBudget(item, income) {
         if (item.source === 'amount') {
-            validAmount(item.amount, true);
+            if (!Number.isSafeInteger(item.amount) || item.amount < 0) {
+                throw new Error('Enter a budget amount of zero or more.');
+            }
             if (income <= 0) {
                 throw new Error('Add recurring income before converting dollars to a percentage.');
             }
@@ -64,17 +75,11 @@ export class BudgetService {
         throw new Error('Choose a dollar amount or percentage.');
     }
 
-    async previewBudget(item, date) {
-        const income = await this.recurringService.monthlyRecurringIncome(date);
-        return this.convertBudget(item, income);
-    }
-
     // Check the whole plan before writing. Only edited rows change on a manual save.
-    async previewPlan(items, date, recalculate = false) {
+    async previewPlan(items, date, income, recalculate = false) {
         if (!Array.isArray(items) || items.length === 0) {
             throw new Error('Add at least one budget category.');
         }
-        const income = await this.recurringService.monthlyRecurringIncome(date);
         const existing = await this.budgetDAO.getBudgets();
         const rows = [];
         const ids = new Set();
@@ -160,52 +165,31 @@ export class BudgetService {
         return { income, budgets: rows.map(row => row.budget), unallocated: income - totalAmount };
     }
 
-    async savePlan(items, date, recalculate = false) {
-        const plan = await this.previewPlan(items, date, recalculate);
-        const existing = await this.budgetDAO.getBudgets();
-        for (const budget of plan.budgets) {
-            if (existing.some(old => old.id === budget.id)) {
-                await this.budgetDAO.editBudget(budget);
-            } else {
-                await this.budgetDAO.addBudget(budget);
-            }
-        }
-        let profile = await this.profileDAO.getProfile();
-        if (!profile) profile = { name: '', photo: '', setupComplete: false };
-        await this.profileDAO.saveProfile({ ...profile, lastBudgetIncome: plan.income });
+    // Save the whole plan in one go. previewPlan already made sure every existing
+    // category is in it, so the plan is the complete new list of budgets.
+    async savePlan(items, date, income, recalculate = false) {
+        const plan = await this.previewPlan(items, date, income, recalculate);
+        await this.budgetDAO.saveBudgets(plan.budgets);
         return plan;
     }
 
-    // Retain the existing single-budget API, with the same dollar-to-percent rule.
-    async saveBudget(item, date) {
-        const items = [];
-        for (const budget of await this.budgetDAO.getBudgets()) {
-            if (budget.id !== item.id) items.push({ ...budget, source: 'keep' });
-            else items.push({ ...item, source: 'amount' });
-        }
-        if (!item.id) items.push({ ...item, source: 'amount' });
-        else if (!items.some(budget => budget.id === item.id)) throw new Error('Budget category not found.');
-        return this.savePlan(items, date);
-    }
-
     // Setup still uses the default Needs/Wants/Savings split.
-    async createStarterBudgets(date) {
+    async createStarterBudgets(date, income) {
         if ((await this.budgetDAO.getBudgets()).length > 0) return;
         await this.savePlan([
             { name: 'Needs', percentage: 50, flexible: false, source: 'percentage' },
             { name: 'Wants', percentage: 30, flexible: true, source: 'percentage' },
             { name: 'Savings', percentage: 20, flexible: false, source: 'percentage' }
-        ], date);
+        ], date, income);
     }
 
-    async updateForIncome(date) {
-        const profile = await this.profileDAO.getProfile();
-        if (!profile || !profile.setupComplete) return false;
+    // Recalculate percentage-based limits for a new recurring income.
+    // SetupService decides when (only when income has changed).
+    // Returns false if there are no percentage budgets to recalculate.
+    async updateForIncome(date, income) {
         const budgets = await this.budgetDAO.getBudgets();
         if (budgets.length === 0 || budgets.some(budget => !this.hasPercentage(budget))) return false;
-        const income = await this.recurringService.monthlyRecurringIncome(date);
-        if (income === profile.lastBudgetIncome) return false;
-        await this.savePlan(budgets, date, true);
+        await this.savePlan(budgets, date, income, true);
         return true;
     }
 

@@ -104,8 +104,17 @@ export class GoogleDriveStorage extends Storage
             {
                 // Some error responses do not contain JSON.
             }
-            throw new AppError(ErrorType.STORAGE, 'Google Drive refused the request (' 
-                + response.status + ')' + (details ? ': ' + details : '.'));
+            // Add Drive's reason to the message if it gave one.
+            let message = 'Google Drive refused the request (' + response.status + ')';
+            if (details)
+            {
+                message = message + ': ' + details;
+            }
+            else
+            {
+                message = message + '.';
+            }
+            throw new AppError(ErrorType.STORAGE, message);
         }
         return response;
     }
