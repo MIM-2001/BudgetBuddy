@@ -73,6 +73,9 @@ export class BudgetDAO extends RecordDAO {
     editBudget(budget) {
         return this.cacheManager.replaceById(this.type, this.toDTO(budget));
     }
+    deleteBudget(id) {
+        return this.cacheManager.removeById(this.type, id);
+    }
 }
 
 export class RecurringTransactionDAO extends RecordDAO {

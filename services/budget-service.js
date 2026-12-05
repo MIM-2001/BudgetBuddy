@@ -173,6 +173,12 @@ export class BudgetService {
         return plan;
     }
 
+    // Delete one budget category. Throws if it does not exist.
+    async deleteBudget(id) {
+        await this.budgetDAO.getBudget(id);
+        await this.budgetDAO.deleteBudget(id);
+    }
+
     // Setup still uses the default Needs/Wants/Savings split.
     async createStarterBudgets(date, income) {
         if ((await this.budgetDAO.getBudgets()).length > 0) return;

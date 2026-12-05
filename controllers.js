@@ -76,6 +76,14 @@ export class BudgetController {
         this.view.render(plan);
         this.view.showSaved();
     }
+
+    // Delete one category, then redraw the table from the updated plan.
+    async handleDelete(id, date) {
+        await this.serviceHub.deleteBudget(id);
+        const plan = await this.serviceHub.getBudgetPlan(date);
+        this.view.render(plan);
+        this.view.showDeleted();
+    }
 }
 
 // Handles repeating payments and income entries.

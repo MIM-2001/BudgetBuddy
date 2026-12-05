@@ -60,6 +60,11 @@ export class ServiceHub {
         return await this.spendingService.saveBudgetPlan(items, date);
     }
 
+    // Checks recurring expenses first, so it goes through SpendingService.
+    async deleteBudget(id) {
+        return await this.spendingService.deleteBudget(id);
+    }
+
     // RECURRING PAYMENTS
     // Record payments due since the last visit, then update budgets for income changes.
     async refresh(date) {

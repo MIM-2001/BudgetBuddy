@@ -70,6 +70,16 @@ export class SpendingService {
     return plan;
   }
 
+  // A category can't be deleted while an active recurring expense still uses it.
+  async deleteBudget(id) {
+    for (const item of await this.recurringService.getRecurringTransactions()) {
+      if (item.active && item.type === 'expense' && item.categoryId === id) {
+        throw new Error('Stop recurring expenses assigned to this category before deleting it.');
+      }
+    }
+    await this.budgetService.deleteBudget(id);
+  }
+
   // How much is left in one budget category this month.
   async budgetRemaining(categoryId, today) {
     const budget = await this.budgetService.getBudget(categoryId);
