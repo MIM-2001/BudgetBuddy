@@ -20,8 +20,7 @@ export class TransactionModel
     }
 
      //validate all input fields
-     //today: the current date, so a transaction can't be dated in the future.
-     validate(today = '') 
+     validate(today) 
      {
         // type needs to be income or expense
         if (this.type !== 'income' && this.type !== 'expense') 
@@ -64,12 +63,6 @@ export class TransactionModel
         if('1900-01-01' > this.date || this.date > '2100-01-01')
         {
             throw new AppError(ErrorType.VALIDATION, 'Invalid date');
-        }
-
-        // A one-time transaction can't be in the future; use a recurring item for that.
-        if (today && this.date > today)
-        {
-            throw new AppError(ErrorType.VALIDATION, 'Actual transactions cannot be in the future. Use a recurring rule.');
         }
 
         // An expense must have a budget category; income doesn't use one.
