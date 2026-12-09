@@ -6,14 +6,24 @@ const TIGHT_PERCENT = 0.8;
 // Coordinates the Budget, Transaction and Recurring services to combine their data.
 // It doesn't repeat anything those services already do.
 export class SpendingService {
-  constructor(budgetService, transactionService, recurringService) {
+  constructor(budgetService, transactionService, recurringService, profileService) {
     this.budgetService = budgetService;
     this.transactionService = transactionService;
     this.recurringService = recurringService;
+    // Only used for the income the budgets were last calculated from.
+    this.profileService = profileService;
   }
 
-  // Record a transaction for every recurring payment that is due
-  // Runs when a page loads.
+  // ---------- REFRESH ----------
+
+  // Bring recurring payments and budgets up to date before a page shows them.
+  // Used by the Overview, Budgets, Transactions, Recurring and Challenges pages.
+  async refresh(today) {
+    await this.recordDuePayments(today);
+    await this.updateBudgets(today);
+  }
+
+  // Record a transaction for every recurring payment that is due.
   async recordDuePayments(today) {
     //for every recurring transaction return it if
     for (const Recurring of await this.recurringService.getDueRecurringTransactions(
@@ -38,8 +48,42 @@ export class SpendingService {
     }
   }
 
+  // Recalculate the budgets when recurring income has changed since they were
+  // last calculated (runs in refresh and after recurring income changes).
+  // Only when it changed: recalculating every time would undo accepted challenges.
+  async updateBudgets(date) {
+    const income = await this.recurringService.monthlyRecurringIncome(date);
+    if (income === await this.profileService.getLastBudgetIncome()) {
+      return;
+    }
+    if (await this.budgetService.updateForIncome(date, income)) {
+      await this.profileService.setLastBudgetIncome(income);
+    }
+  }
+
+  // ---------- PAGES ----------
+
+  // Everything the Transactions page shows: the transactions and the category names.
+  async getTransactionsPage(date) {
+    await this.refresh(date);
+    return {
+      transactions: await this.transactionService.getTransactions(),
+      budgets: await this.budgetService.getBudgets(),
+    };
+  }
+
+  // Everything the Recurring Items page shows: the recurring items and the category names.
+  async getRecurringPage(date) {
+    await this.refresh(date);
+    return {
+      recurring: await this.recurringService.getRecurringTransactions(),
+      budgets: await this.budgetService.getBudgets(),
+    };
+  }
+
   // Moved from BudgetService.getPlan: income and budgets (with spent) for the Budgets page.
   async getBudgetPlan(date) {
+    await this.refresh(date);
     const income = await this.recurringService.monthlyRecurringIncome(date);
     const plan = await this.budgetService.getPlan(income);
     await this.addSpent(plan.budgets, date);
@@ -109,6 +153,7 @@ export class SpendingService {
 
   // Everything the Overview page shows.
   async getDashboard(today) {
+    await this.refresh(today);
     const numbers = await this.getSafeToSpend(today);
     // Budgets with what was spent this month, for the Overview table.
     const budgets = await this.budgetService.getBudgets();

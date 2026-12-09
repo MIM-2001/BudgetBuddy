@@ -84,7 +84,8 @@ export class CacheManager {
     //for mass loading data into map
     //Saves to storage FIRST. If storage throws a StorageError, the cache is left
     //unchanged, so nothing counts as saved (matches the Save Transaction diagram).
-    async set(type, data) {
+    async set(type, data) 
+    {
         await this.storageManager.save(type, data);
         this.cache.set(type, data);
     }

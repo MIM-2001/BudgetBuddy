@@ -65,9 +65,9 @@ export function buildBudgetBuddy(storage = new LocalStorage()) {
     const transaction = new TransactionService(transactionDAO);
     const recurring = new RecurringService(recurringDAO);
     const budget = new BudgetService(budgetDAO);
-    const spending = new SpendingService(budget, transaction, recurring);
-    const challenge = new ChallengeService(challengeDAO, budget, transaction);
     const profile = new ProfileService(profileDAO, cacheManager, storageManager, createGoogleStorage);
+    const spending = new SpendingService(budget, transaction, recurring, profile);
+    const challenge = new ChallengeService(challengeDAO, budget, transaction);
     const setup = new SetupService(profile, budget, recurring);
 
     // Step 3: The Facade coordinates from controllers to Services
@@ -142,12 +142,6 @@ async function startBudgetBuddy() {
         return;
     }
 
-    // Record recurring payments due since the user's previous visit.
-    if (setupState.complete) 
-    {
-        await serviceHub.refresh(date);
-    }
-
     const controller = controllers[page];
     if (!controller) {
         showError('Unknown page.');
@@ -155,8 +149,8 @@ async function startBudgetBuddy() {
     }
 
     // Connect button/form events, then display the page's saved data.
-    // Due recurring payments were recorded above when the page opened,
-    // so clicks don't refresh again; they only do their own action.
+    // Pages that show recurring payments (Overview, Budgets, Transactions,
+    // Recurring, Challenges) record due payments in show() through SpendingService.
     if (controller.view.bind) {
         controller.view.bind(controller, runAction);
     }
