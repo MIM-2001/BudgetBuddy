@@ -1,5 +1,4 @@
 // SETUP SERVICE: Keeps initial setup state out of the Facade.
-// Also recalculates the budgets when recurring income changes.
 export class SetupService {
     constructor(profileService, budgetService, recurringService) 
     {
@@ -34,21 +33,6 @@ export class SetupService {
         await this.profileService.setLastBudgetIncome(income);
     }
 
-    // Recalculate the budgets when recurring income has changed since they were
-    // last calculated (runs on page load and after recurring income changes).
-    // Only when it changed: recalculating every time would undo accepted challenges.
-    async updateBudgets(date)
-    {
-        const income = await this.recurringService.monthlyRecurringIncome(date);
-        if (income === await this.profileService.getLastBudgetIncome())
-        {
-            return;
-        }
-        if (await this.budgetService.updateForIncome(date, income))
-        {
-            await this.profileService.setLastBudgetIncome(income);
-        }
-    }
     //set it to finished in user profile then goto index page.
     async finishSetup() {
         // Setup can't finish until the income step has created the starter budgets.

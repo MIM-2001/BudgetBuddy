@@ -17,7 +17,7 @@ export class ServiceHub {
     // TRANSACTIONS
     // A one-time transaction goes straight to TransactionService (Save Transaction diagram).
     // A recurring item is added by RecurringService; then SpendingService records any
-    // payments already due, and SetupService updates the budgets for new income.
+    // payments already due and updates the budgets for new income.
     async saveTransaction(item, date) {
         if (item.repeating) {
             const saved = await this.recurringService.addRecurringTransaction(
@@ -25,7 +25,7 @@ export class ServiceHub {
                 item.frequency, item.days, item.startDate);
             await this.spendingService.recordDuePayments(date);
             if (item.type === 'income') {
-                await this.setupService.updateBudgets(date);
+                await this.spendingService.updateBudgets(date);
             }
             // Recording moved its next date forward, so send back the up-to-date item.
             return await this.recurringService.getRecurringTransaction(saved.id);
@@ -36,6 +36,12 @@ export class ServiceHub {
 
     async getTransactions() {
         return await this.transactionService.getTransactions();
+    }
+
+    // Transactions page: SpendingService records due payments first, then returns
+    // the transactions and the category names.
+    async getTransactionsPage(date) {
+        return await this.spendingService.getTransactionsPage(date);
     }
 
     async deleteTransaction(id) {
@@ -66,27 +72,28 @@ export class ServiceHub {
     }
 
     // RECURRING PAYMENTS
-    // Record payments due since the last visit, then update budgets for income changes.
-    async refresh(date) {
-        await this.spendingService.recordDuePayments(date);
-        await this.setupService.updateBudgets(date);
-    }
-
+    // The recurring items on their own (used by the setup page, which doesn't refresh).
     async getRecurringItems() {
         return await this.recurringService.getRecurringTransactions();
+    }
+
+    // Recurring Items page: SpendingService records due payments first, then returns
+    // the recurring items and the category names.
+    async getRecurringPage(date) {
+        return await this.spendingService.getRecurringPage(date);
     }
 
     // Returns the stopped item so the page can redraw just that row.
     async stopRecurring(id, date = today()) {
         const recurringTransaction = await this.recurringService.stop(id);
-        await this.setupService.updateBudgets(date);
+        await this.spendingService.updateBudgets(date);
         return recurringTransaction;
     }
 
     // Returns the changed item so the page can redraw just that row.
     async changeRecurringAmount(id, amount, date = today()) {
         const recurringTransaction = await this.recurringService.changeAmount(id, amount);
-        await this.setupService.updateBudgets(date);
+        await this.spendingService.updateBudgets(date);
         return recurringTransaction;
     }
 
@@ -100,7 +107,9 @@ export class ServiceHub {
     }
 
     // CHALLENGES
+    // Record due payments first so the last 28 days of spending are complete.
     async getChallenges(date) {
+        await this.spendingService.refresh(date);
         return await this.challengeService.getChallenges(date);
     }
 

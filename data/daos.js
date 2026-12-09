@@ -14,12 +14,6 @@ export class RecordDAO
         //This is so CacheManager knows what objects exist
         cacheManager.register(type)
     }
-
-    //Each DAO has its own object to DTO method
-    toDTO(model) 
-    {
-
-    }
 }
 
 export class TransactionDAO extends RecordDAO {

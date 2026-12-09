@@ -28,11 +28,11 @@ export class TransactionController {
         this.serviceHub = serviceHub;
     }
 
-    // Get the saved transactions and budgets for the table.
+    // Get the saved transactions and budgets for the table
+    // (due recurring payments are recorded first).
     async show(date) {
-        const transactions = await this.serviceHub.getTransactions();
-        const budgets = await this.serviceHub.getBudgets();
-        this.view.render(transactions, budgets);
+        const page = await this.serviceHub.getTransactionsPage(date);
+        this.view.render(page.transactions, page.budgets);
     }
 
     // Read the form, ask the ServiceHub to save the entry,
@@ -94,11 +94,11 @@ export class RecurringController {
         this.serviceHub = serviceHub;
     }
 
-    // Get recurring rules and budget names for the page.
+    // Get recurring rules and budget names for the page
+    // (due recurring payments are recorded first).
     async show(date) {
-        const recurring = await this.serviceHub.getRecurringItems();
-        const budgets = await this.serviceHub.getBudgets();
-        this.view.render(recurring, budgets);
+        const page = await this.serviceHub.getRecurringPage(date);
+        this.view.render(page.recurring, page.budgets);
     }
 
     // Read the form (always repeating), ask the ServiceHub to save it,
