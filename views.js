@@ -758,11 +758,10 @@ export class ProfileView {
             element('photoPreview').src = profile.photo;
         }
         show('photoPreview', Boolean(profile.photo));
-        element('nameInput').disabled = isGoogle;
-        element('photoInput').disabled = isGoogle;
+        show('nameField', !isGoogle);
+        show('photoField', !isGoogle);
         show('saveButton', !isGoogle);
         show('googleSignInButton', !isGoogle);
-        show('signOutButton', isGoogle);
     }
 
     // Clear the chosen picture after a save.

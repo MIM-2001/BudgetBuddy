@@ -121,12 +121,9 @@ export class ProfileService
         return profile;
     }
 
-    // Google only. The page goes to login.html afterward.
-    signOut() 
+    // The page goes to login.html afterward.
+    signOut()
     {
-        if (!this.isGoogleUser()) {
-            throw new AppError(ErrorType.VALIDATION, 'How the heck did a non-google user use "sign out" ');
-        }
         clearLogin();
     }
 

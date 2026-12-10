@@ -40,16 +40,16 @@
             <!-- TODO: placeholder picture of a student or something appropiate instead of hiding -->
             <img id="photoPreview" alt="Profile picture" width="96" height="96" hidden>
             <h1 id="profileName"></h1>
-            <!-- Only local users can edit these. for Google Users save button is hidden-->
+            <!-- Only local users can edit these. Google users get their name and picture from Google, so these and the save button are hidden -->
             <form id="profileForm">
-                <label>Name <input name="name" id="nameInput" maxlength="80"></label>
+                <label id="nameField" hidden>Name <input name="name" id="nameInput" maxlength="80"></label>
                 <!-- accept "image/*" limits to images only-->
-                <label>Picture <input name="photo" id="photoInput" type="file" accept="image/*"></label>
+                <label id="photoField" hidden>Picture <input name="photo" id="photoInput" type="file" accept="image/*"></label>
                 <!-- save new profile Data-->
-                <button type="submit" id="saveButton">Save profile</button>
+                <button type="submit" id="saveButton" hidden>Save profile</button>
                 
                 <button type="button" id="googleSignInButton" hidden>Sign in with Google</button>
-                <button type="button" id="signOutButton" hidden>Sign out</button>
+                <button type="button" id="signOutButton">Sign out</button>
             </form>
             <p class="muted">Delete all data, except your profile - name picture setupComplete</p>
             <button type="button" id="wipeButton">Wipe all data</button>
