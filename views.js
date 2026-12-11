@@ -369,6 +369,7 @@ export class BudgetView {
         return items;
     }
 
+    // make budget plan page
     render(plan) {
         setText('budgetIncome', 'Recurring monthly income: ' + money(plan.income));
         element('budgetRows').replaceChildren();

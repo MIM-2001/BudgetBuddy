@@ -1,6 +1,7 @@
 import { TransactionModel } from "../models/transaction-model.js";
 
 //Bussiness logic for transactions ONLY
+// transactionDAO for saving and getting from stroage
 export class TransactionService {
   constructor(transactionDAO) {
     this.transactionDAO = transactionDAO;

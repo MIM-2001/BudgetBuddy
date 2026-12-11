@@ -3,7 +3,8 @@ const BUFFER_PERCENT = 0.1;
 // A purchase that uses 80% or more of what's safe to spend is "tight".
 const TIGHT_PERCENT = 0.8;
 
-// Coordinates the Budget, Transaction and Recurring services to combine their data.
+// Coordinates the Budget, Transaction and Recurring services to 
+// combine their data.
 // It doesn't repeat anything those services already do.
 export class SpendingService {
   constructor(budgetService, transactionService, recurringService, profileService) {
@@ -91,16 +92,22 @@ export class SpendingService {
   }
 
   // Add what was spent this month to each budget (Budgets page and Overview).
-  async addSpent(budgets, date) {
-    for (const budget of budgets) {
-      budget.spent = await this.transactionService.monthlySpent(
+  async addSpent(budgets, date) 
+  {
+    for (const budget of budgets)
+    {
+      budget.spent = await this.transactionService.monthlySpent
+      (
         budget.id,
         date,
       );
     }
   }
-
-  async previewBudget(item, date) {
+  
+  // Convert a typed dollar 
+  // amount or percentage using current recurring income.
+  async previewBudget(item, date) 
+  {
     const income = await this.recurringService.monthlyRecurringIncome(date);
     return this.budgetService.convertBudget(item, income);
   }

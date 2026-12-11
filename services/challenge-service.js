@@ -2,7 +2,8 @@ import { addDays, daysBetween, daysInMonth } from '../helpers.js';
 import { ChallengeModel } from '../models/challenge-model.js';
 
 // CHALLENGE SERVICE: Creates suggestions and saves accepted/denied responses.
-// Preserves the original four-week budget-reduction feature.
+// Uses ChallengeDAO for answers, 
+// BudgetService for limits and TransactionService for spending.
 export class ChallengeService {
     constructor(challengeDAO, budgetService, transactionService) {
         this.challengeDAO = challengeDAO;
@@ -24,7 +25,10 @@ export class ChallengeService {
         }
         return earliest;
     }
-
+    //Recommend lower limits for 
+    // marked categories at least 28 days old
+    //  whose projected spending is below their limit 
+    // and that haven't been challenged before
     async suggest(date) {
         const ideas = [];
         const daysTracked = daysBetween(await this.historyStart(date), date);
@@ -56,7 +60,8 @@ export class ChallengeService {
         }
         return ideas;
     }
-
+    // days left before recommendations start,
+    //  and each recommendation with its category name.
     async getChallenges(date) {
         const daysRemaining = Math.max(0, 28 - daysBetween(await this.historyStart(date), date));
         const ideas = [];
@@ -67,6 +72,9 @@ export class ChallengeService {
         return { daysRemaining, ideas };
     }
 
+    	// Save the answer. 
+        // Accept also changes the category's 
+        // limit to the recommended amount.
     async respond(idea, accept, date) {
         const dto = await this.budgetService.getBudget(idea.categoryId);
 

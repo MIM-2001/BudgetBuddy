@@ -34,9 +34,6 @@ export class ServiceHub {
             item.type, item.name, item.categoryId, item.amount, item.date, date);
     }
 
-    async getTransactions() {
-        return await this.transactionService.getTransactions();
-    }
 
     // Transactions page: SpendingService records due payments first, then returns
     // the transactions and the category names.
