@@ -3,9 +3,11 @@ import { AppError, ErrorType } from '../app-error.js';
 import { readLogin, saveLogin, clearLogin, signInWithGoogle } from './google-sign-in.js';
 
 
-//NEED TO COMMENT THIS
+//URL from google to get userinfo
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 
+// PROFILE SERVICE -> login, the student's profile, setting storage type
+//  wiping data and copying local data to Google.
 export class ProfileService 
 {
     //cacheManager - included for transfer()
@@ -103,11 +105,8 @@ export class ProfileService
         return { name: info.name, photo: info.picture };
     }
 
-    // Local Users only
+    // Local Users only, update profiles name and photo
     async updateProfile(name, photo) {
-        //Im starting to think having a boolean in profile
-        //to repersent wether a user is a google user or not
-        //could be a security risk.
         if (this.isGoogleUser()) 
         {
             throw new AppError(ErrorType.VALIDATION, 'GoogleUser user (somehow) tried updating their profile through profile.html');

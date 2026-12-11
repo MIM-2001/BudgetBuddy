@@ -1,4 +1,5 @@
-// SETUP SERVICE: Keeps initial setup state out of the Facade.
+
+//Supply setup pages and determine if user needs to setup.
 export class SetupService {
     constructor(profileService, budgetService, recurringService) 
     {
@@ -7,7 +8,8 @@ export class SetupService {
         this.recurringService = recurringService;
     }
 
-    // Stage is 'income' until starter budgets exist, then 'expenses'.
+    // Uses ProfileService (setup status), 
+    // BudgetService (starter budgets) and RecurringService (income,expenses).
     async setupState() 
     {
         const complete = await this.profileService.isSetupComplete();

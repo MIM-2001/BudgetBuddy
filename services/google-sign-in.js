@@ -5,7 +5,6 @@ import { AppError, ErrorType } from '../app-error.js';
 //key for our app in session storage
 const LOGIN_KEY = 'BudgetBuddyLogin';
 //App ID for Google login
-//TODO: AAHAHA GET A CLIENT ID FROM GOOGLE
 const CLIENT_ID = '982889104112-nmiovf06qj4opglm91j82j7115ap6h36.apps.googleusercontent.com';
 //permission to read/write and getting user info
 const SCOPES = 'https://www.googleapis.com/auth/drive.appdata profile';

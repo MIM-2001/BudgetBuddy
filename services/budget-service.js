@@ -107,8 +107,14 @@ export class BudgetService {
                 throw new Error('That category name already exists.');
             }
             names.add(name.toLowerCase());
-
-            let values;
+            // Work out this category's limit one of three ways:
+            // 1. recalculate: recurring income changed, so 
+            // rebuild the limit 
+            // 2. not edited - keep its saved limit and percentage.
+            // 3. convert the dollars or percentage to each other for what
+            // the student typed.
+            // rawAmount is the exact, unrounded 
+            // limit from percentages
             let rawAmount = null;
             if (recalculate && old && this.hasPercentage(old)) {
                 values = { amount: 0, percentage: old.percentage };
@@ -135,7 +141,8 @@ export class BudgetService {
             }
         }
         // Allow tiny floating-point differences from dollar-derived percentages.
-        if (totalPercentage > 100 + 0.00000001) {
+        if (totalPercentage > 100 + 0.00000001)
+        {
             throw new Error('Category percentages cannot exceed 100% in total. Adjust another category.');
         }
 

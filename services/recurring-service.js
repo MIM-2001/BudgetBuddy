@@ -1,7 +1,7 @@
 import { monthEnd } from '../helpers.js';
 import { RecurringTransactionModel } from '../models/recurring-transaction-model.js';
 
-// RECURRING SERVICE: Business use cases for repeating income and expenses.
+// RECURRING SERVICE: repeating income and expenses.
 // RecurringTransactionModel calculates dates; this Service saves via the DAOs.
 export class RecurringService 
 {
@@ -93,8 +93,8 @@ export class RecurringService
             }
 
             let next = rule.nextDate;
-
-            //
+ 
+            // counting every expense until past end of month
             while (next <= lastDay) 
             {
                 if (next > today) 

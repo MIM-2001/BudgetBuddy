@@ -20,7 +20,7 @@ export class TransactionModel
     }
 
      //validate all input fields
-     validate(today) 
+     validate() 
      {
         // type needs to be income or expense
         if (this.type !== 'income' && this.type !== 'expense') 
